@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SpottyPlaylist v0.1.3 — Complete Setup Guide</title>
+<style>
+  :root {
+    --bg: #0f1217;
+    --surface: #171b23;
+    --surface-2: #1f2530;
+    --border: #2c3444;
+    --text: #eef1f6;
+    --muted: #98a2b3;
+    --green: #1db954;
+    --green-soft: rgba(29, 185, 84, 0.14);
+    --discord: #5865f2;
+    --discord-soft: rgba(88, 101, 242, 0.16);
+    --twitch: #9146ff;
+    --twitch-soft: rgba(145, 70, 255, 0.16);
+    --amber: #f59e0b;
+    --amber-soft: rgba(245, 158, 11, 0.14);
+    --red: #ef4444;
+    --red-soft: rgba(239, 68, 68, 0.14);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --sans: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f6f8fb;
+      --surface: #ffffff;
+      --surface-2: #f1f4f9;
+      --border: #d8dee9;
+      --text: #111827;
+      --muted: #4b5563;
+      --green-soft: rgba(29, 185, 84, 0.11);
+      --discord-soft: rgba(88, 101, 242, 0.10);
+      --twitch-soft: rgba(145, 70, 255, 0.10);
+      --amber-soft: rgba(245, 158, 11, 0.12);
+      --red-soft: rgba(239, 68, 68, 0.10);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    line-height: 1.62;
+    font-size: 15px;
+  }
+  .wrap {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 36px 20px 64px;
+  }
+  header.hero {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px 30px;
+    margin-bottom: 24px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 10px;
+  }
+  .logo {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--green);
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+  .logo svg { width: 24px; height: 24px; }
+  h1 { margin: 0; font-size: 28px; letter-spacing: -0.02em; }
+  .subtitle { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
+  .cta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 18px;
+  }
+  a.btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border-radius: 10px;
+    font-weight: 600;
+    font-size: 14px;
+    text-decoration: none;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+  }
+  a.btn.primary {
+    background: var(--green);
+    border-color: var(--green);
+    color: #0b1910;
+  }
+  a.btn:hover { filter: brightness(1.06); }
+  nav.toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 24px;
+  }
+  nav.toc a {
+    font-size: 13px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    text-decoration: none;
+    font-weight: 500;
+  }
+  nav.toc a:hover { color: var(--text); border-color: var(--green); }
+  section.card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 24px 26px;
+    margin-bottom: 20px;
+  }
+  .section-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  h2 { margin: 0; font-size: 20px; letter-spacing: -0.01em; }
+  h3 { margin: 18px 0 8px; font-size: 15.5px; }
+  .pill {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+  }
+  .pill.green { color: var(--green); background: var(--green-soft); border-color: var(--green); }
+  .pill.discord { color: #8c96ff; background: var(--discord-soft); border-color: var(--discord); }
+  .pill.twitch { color: #c094ff; background: var(--twitch-soft); border-color: var(--twitch); }
+  .pill.amber { color: var(--amber); background: var(--amber-soft); border-color: var(--amber); }
+  ol, ul { padding-left: 22px; margin: 8px 0 12px; }
+  li { margin-bottom: 6px; }
+  code {
+    font-family: var(--mono);
+    font-size: 13px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    padding: 1px 6px;
+    border-radius: 6px;
+  }
+  pre {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    overflow-x: auto;
+    margin: 10px 0 14px;
+  }
+  pre code { border: none; padding: 0; background: none; font-size: 12.8px; }
+  .note {
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin: 12px 0;
+    font-size: 14px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+  }
+  .note.tip { border-color: var(--green); background: var(--green-soft); }
+  .note.warn { border-color: var(--amber); background: var(--amber-soft); }
+  .note.danger { border-color: var(--red); background: var(--red-soft); }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0;
+    font-size: 14px;
+  }
+  th, td {
+    text-align: left;
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+  footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+    margin-top: 28px;
+  }
+  a { color: var(--green); }
+  @media print {
+    body { background: #fff; color: #111; }
+    section.card, header.hero { break-inside: avoid; border-color: #ccc; }
+    nav.toc, .cta-row { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none">
+          <rect x="6.5" y="8.5" width="2.4" height="7" rx="1.2" fill="#0b1910"/>
+          <rect x="10.8" y="5.5" width="2.4" height="13" rx="1.2" fill="#0b1910"/>
+          <rect x="15.1" y="7.5" width="2.4" height="9" rx="1.2" fill="#0b1910"/>
+        </svg>
+      </div>
+      <div>
+        <h1>SpottyPlaylist — Setup Guide</h1>
+        <p class="subtitle">v0.1.3 &middot; Pure-Rust Windows app for Discord &amp; Twitch &rarr; Spotify playlists</p>
+      </div>
+    </div>
+    <p style="margin:10px 0 0;color:var(--muted);">
+      No config files, no WebView2, no OpenSSL, and zero account data sent from Discord/Twitch members to Spotify.
+      Everything is configured directly inside the app and stored locally in SQLite.
+    </p>
+    <div class="cta-row">
+      <a class="btn primary" href="https://github.com/DEADALWAYS-4545/SpottyPlaylist/releases/latest/download/SpottyPlaylist-Setup.exe">&#11015; Download Latest Installer</a>
+      <a class="btn" href="https://github.com/DEADALWAYS-4545/SpottyPlaylist/releases">All Versions &amp; Beta Releases</a>
+      <a class="btn" href="https://github.com/DEADALWAYS-4545/SpottyPlaylist">GitHub Repository</a>
+    </div>
+  </header>
+
+  <nav class="toc" aria-label="Guide sections">
+    <a href="#install">1. Install</a>
+    <a href="#spotify">2. Spotify Setup</a>
+    <a href="#discord">3. Discord Bot</a>
+    <a href="#twitch">4. Twitch Setup</a>
+    <a href="#updates">5. Updates &amp; Data</a>
+    <a href="#troubleshooting">6. Troubleshooting</a>
+  </nav>
+
+  <!-- SECTION 1 -->
+  <section class="card" id="install">
+    <div class="section-head">
+      <h2>1. Download &amp; Install (Windows 64-bit)</h2>
+      <span class="pill green">Step 1</span>
+    </div>
+    <ol>
+      <li>Click <a href="https://github.com/DEADALWAYS-4545/SpottyPlaylist/releases/latest/download/SpottyPlaylist-Setup.exe"><strong>Download Latest Installer</strong></a> to download <code>SpottyPlaylist-Setup.exe</code>.</li>
+      <li><em>Optional:</em> Verify the file hash in PowerShell against the <code>SHA256</code> line on the GitHub release page:
+        <pre><code>Get-FileHash -Algorithm SHA256 .\SpottyPlaylist-Setup.exe</code></pre>
+      </li>
+      <li>Run <code>SpottyPlaylist-Setup.exe</code>. The installer supports:
+        <ul>
+          <li><strong>Install</strong> on a new PC (Start Menu shortcut + optional Desktop shortcut).</li>
+          <li><strong>Update</strong> an existing install (keeps all songs, rules, settings, and logins).</li>
+          <li><strong>Repair</strong> missing/corrupted binaries or shortcuts without touching your database.</li>
+          <li><strong>Uninstall</strong> (asks before deleting local data in <code>%LOCALAPPDATA%</code>).</li>
+        </ul>
+      </li>
+      <li>Launch <strong>SpottyPlaylist</strong>. On first launch, the <strong>5-step Setup Wizard</strong> opens automatically:
+        <strong>Spotify &rarr; Discord Bot &rarr; Twitch &rarr; First Route &rarr; Preferences</strong>.
+      </li>
+    </ol>
+    <div class="note tip">
+      <strong>Privacy &amp; Single Instance:</strong> Only one SpottyPlaylist process runs at a time. Closing the window minimizes it to the Windows system tray (when enabled) — use <strong>Tray &rarr; Quit</strong> to exit completely.
+    </div>
+  </section>
+
+  <!-- SECTION 2 -->
+  <section class="card" id="spotify">
+    <div class="section-head">
+      <h2>2. Spotify Host Account Setup</h2>
+      <span class="pill green">Required</span>
+    </div>
+    <p>
+      Only the <strong>host</strong> Spotify account ever writes to your Spotify playlists.
+      Discord and Twitch members remain completely anonymous on Spotify.
+    </p>
+    <ol>
+      <li>Go to the <a href="https://developer.spotify.com/dashboard">Spotify Developer Dashboard</a> and create an app. (Spotify requires an active Premium subscription on the developer account as of Feb 2026.)</li>
+      <li>Copy your <strong>Client ID</strong> and <strong>Client Secret</strong>.</li>
+      <li>Generate a Spotify OAuth <strong>Refresh Token</strong> with these 4 required scopes:
+        <table>
+          <thead><tr><th>Scope</th><th>Why SpottyPlaylist needs it</th></tr></thead>
+          <tbody>
+            <tr><td><code>playlist-read-private</code></td><td>List your private playlists and read items for duplicate detection</td></tr>
+            <tr><td><code>playlist-read-collaborative</code></td><td>Include collaborative playlists in dropdowns and dedup sync</td></tr>
+            <tr><td><code>playlist-modify-public</code></td><td>Add tracks to and create public playlists via <code>/items</code></td></tr>
+            <tr><td><code>playlist-modify-private</code></td><td>Add tracks to and create private playlists via <code>/items</code></td></tr>
+          </tbody>
+        </table>
+      </li>
+      <li>Paste <strong>Client ID</strong>, <strong>Client Secret</strong>, and <strong>Refresh Token</strong> into Step 1 of the Setup Wizard (or <strong>Settings &rarr; Spotify</strong>), plus optional 2-letter market code (e.g. <code>US</code>).</li>
+      <li>Click <strong>Test Spotify Connection</strong> — you should see a green badge showing how many playlists were found.</li>
+    </ol>
+    <div class="note tip">
+      SpottyPlaylist uses silent background token refresh (including automatic rotated <code>refresh_token</code> saving) and Spotify's updated 2026 <code>POST /v1/playlists/{playlist_id}/items</code> API (batched up to 100 tracks at a time).
+    </div>
+  </section>
+
+  <!-- SECTION 3 -->
+  <section class="card" id="discord">
+    <div class="section-head">
+      <h2>3. Discord Bot Setup &amp; Mapping</h2>
+      <span class="pill discord">Discord</span>
+    </div>
+    <h3>A. Create the Bot in the Discord Developer Portal</h3>
+    <ol>
+      <li>Open the <a href="https://discord.com/developers/applications">Discord Developer Portal</a> and click <strong>New Application</strong>.</li>
+      <li>Open the <strong>Bot</strong> tab:
+        <ul>
+          <li>Click <strong>Reset Token</strong> and copy your <strong>Bot Token</strong>.</li>
+          <li>Scroll to <strong>Privileged Gateway Intents</strong> and turn ON <strong>Message Content Intent</strong> (required so the bot can read Spotify links and <code>!prefix</code> tags).</li>
+          <li>Click <strong>Save Changes</strong>.</li>
+        </ul>
+      </li>
+      <li>Open <strong>OAuth2 &rarr; URL Generator</strong>:
+        <ul>
+          <li>Check scope: <code>bot</code></li>
+          <li>Check permissions: <strong>View Channels</strong>, <strong>Read Message History</strong>, <strong>Send Messages</strong>, <strong>Embed Links</strong> (and <strong>Manage Messages</strong> only if you want Auto-Delete enabled).</li>
+          <li>Open the generated URL in your browser and invite the bot to your Discord server.</li>
+        </ul>
+      </li>
+    </ol>
+
+    <h3>B. Connect &amp; Configure Permissions in SpottyPlaylist</h3>
+    <ol>
+      <li>In Discord, enable <strong>User Settings &rarr; Advanced &rarr; Developer Mode</strong> so you can right-click channels, users, or roles and click <strong>Copy ID</strong>.</li>
+      <li>Paste the <strong>Bot Token</strong> into Step 2 of the Setup Wizard (or <strong>Settings &rarr; Discord</strong>) and click <strong>Test Discord Token</strong>.</li>
+      <li>Choose who is allowed to click <strong>Approve / Reject</strong> buttons on duplicate tracks:
+        <ul>
+          <li><strong>Server Administrators</strong> (toggle, recommended)</li>
+          <li><strong>Role IDs</strong> (e.g. your Moderator/DJ role)</li>
+          <li><strong>Usernames / Display Names</strong> (case-insensitive)</li>
+          <li><strong>User IDs</strong> (most secure — numeric Discord snowflake IDs)</li>
+        </ul>
+      </li>
+      <li>Toggle <strong>Approver-only Discord feedback</strong>: ON = private ephemeral message to the approver; OFF = public channel notice showing who approved/rejected the song.</li>
+    </ol>
+
+    <h3>C. Map Channels to Playlists (Discord Mapping)</h3>
+    <p>Open <strong>Discord Mapping</strong> in the sidebar to create rules:</p>
+    <ul>
+      <li><strong>1:1 Mode:</strong> One Discord channel sends every track to one Spotify playlist.</li>
+      <li><strong>Broadcast / Mirror Mode:</strong> One Discord channel mirrors tracks to multiple Spotify playlists at once.</li>
+      <li><strong>Tag / Prefix Mode:</strong> Route tracks by prefix (e.g. <code>!rock</code>, <code>!chill</code>) inside a single channel, with an optional fallback playlist.</li>
+    </ul>
+  </section>
+
+  <!-- SECTION 4 -->
+  <section class="card" id="twitch">
+    <div class="section-head">
+      <h2>4. Twitch Setup (One-Click Browser Login)</h2>
+      <span class="pill twitch">Twitch</span>
+    </div>
+    <p>
+      SpottyPlaylist uses Twitch's official <strong>OAuth 2.0 PKCE loopback login</strong> (same approach as Streamer.bot) with a built-in public Client ID — <strong>no Client Secret, no API keys, and no password ever enters the app</strong>.
+    </p>
+    <div class="note tip">
+      You can sign in directly during <strong>Step 3 (Twitch)</strong> of the Setup Wizard or anytime later under <strong>Settings &rarr; Twitch</strong>.
+    </div>
+
+    <h3>A. Broadcaster Account (for Channel Points)</h3>
+    <ol>
+      <li>Click <strong>Sign in as Broadcaster</strong>.</li>
+      <li>Your browser opens Twitch — click <strong>Authorize</strong> on your <strong>Affiliate or Partner</strong> broadcaster account.</li>
+      <li>SpottyPlaylist receives the callback automatically on <code>http://localhost:43821/twitch/callback</code> and shows a green <strong>SIGNED IN</strong> badge.</li>
+    </ol>
+
+    <h3>B. Optional Bot Account (for Chat Commands &amp; Replies)</h3>
+    <p>
+      Want <code>!sr</code> chat replies posted from a dedicated bot account (instead of your main channel)?
+      Click <strong>Sign in as Bot Account</strong> and authorize your second Twitch account.
+      Channel Points always listen on the <strong>Broadcaster Account</strong> above.
+    </p>
+
+    <h3>C. Configure Rewards &amp; Commands (Twitch Mapping)</h3>
+    <ol>
+      <li>Open <strong>Twitch Mapping</strong> in the sidebar.</li>
+      <li><strong>Channel Points Rules:</strong> Click <strong>Fetch Rewards</strong> to load your custom rewards automatically, then add one or more reward rules — each rule can send tracks to <strong>one or more Spotify playlists</strong>.</li>
+      <li><strong>Chat Command Rules:</strong> Add one or more commands (e.g. <code>!sr</code>, <code>!rock</code>, <code>!chill</code>), pick who can use each command (Everyone, Subscribers, VIPs, Mods, Broadcaster), and pick one or more target playlists.</li>
+      <li>Click the floating bottom-right <strong>Save &amp; Apply Settings</strong> pill (changes also auto-save after 1.5 seconds).</li>
+    </ol>
+    <div class="note warn">
+      <strong>Important for Channel Points:</strong> Twitch requires your broadcaster account to be <strong>Affiliate or Partner</strong> (otherwise Twitch returns HTTP 403), and each reward must have <strong>"Require Viewer to Enter Text"</strong> enabled so viewers can paste their Spotify link.
+    </div>
+  </section>
+
+  <!-- SECTION 5 -->
+  <section class="card" id="updates">
+    <div class="section-head">
+      <h2>5. Updates, Duplicates, Catch-Up &amp; Backups</h2>
+      <span class="pill green">Maintenance</span>
+    </div>
+    <h3>Automatic Updates (Stable &amp; Beta)</h3>
+    <ul>
+      <li>SpottyPlaylist checks GitHub Releases automatically on startup.</li>
+      <li>When a newer version is available, click <strong>Update &amp; Restart</strong> in the top banner or <strong>Settings &rarr; Updates</strong>.</li>
+      <li>The update downloads over HTTPS, verifies its SHA-256 checksum, installs silently with no wizard window, and restarts SpottyPlaylist automatically. (All-users installs in <code>Program Files</code> show one standard Windows UAC prompt.)</li>
+      <li>Want early builds before stable releases? Turn on <strong>Include Beta / Pre-release updates</strong> in <strong>Settings &rarr; Updates</strong>.</li>
+    </ul>
+
+    <h3>Duplicate Detection &amp; Downtime Catch-Up</h3>
+    <ul>
+      <li><strong>3-Tier Per-Playlist Dedup:</strong> Exact Spotify <code>track_id</code>, <code>ISRC</code> code, and normalized <code>title + primary artist</code> (<code>STRICT</code> / <code>BALANCED</code> / <code>LENIENT</code>).</li>
+      <li>Checks both local SQLite history and synced <code>playlist_items_cache</code> (so songs added directly in Spotify are caught too).</li>
+      <li><strong>Catch-Up:</strong> Tracks the last processed Discord message ID per channel. Default bootstrap is <code>START_FROM_NOW</code> (so old chat history never floods playlists); <code>BACKFILL_LAST_N</code> is selectable in <strong>Settings &rarr; Dedup &amp; Catch-Up</strong>.</li>
+    </ul>
+
+    <h3>Local Data Folder, Exports &amp; Portability</h3>
+    <pre><code>%LOCALAPPDATA%\CommunityPlaylistManager\playlist_history.db</code></pre>
+    <ul>
+      <li>Open quickly via <strong>Settings &rarr; Security &amp; Data &rarr; Open Data Folder</strong>.</li>
+      <li>Export song history (including local Discord/Twitch submitter &amp; approver names) via <strong>History Log &rarr; Export CSV / JSON</strong>.</li>
+      <li>Export or import full configuration backups via <strong>Settings &rarr; Security &amp; Data &rarr; Export / Import Backup JSON</strong> (secrets excluded by default unless opted in).</li>
+      <li><strong>Moving to another PC?</strong> Turn off <strong>Encrypt stored tokens with Windows DPAPI</strong> in <strong>Settings &rarr; Security &amp; Data</strong> and click <strong>Save &amp; Apply Settings</strong> first, since DPAPI keys are tied to your Windows user account.</li>
+    </ul>
+  </section>
+
+  <!-- SECTION 6 -->
+  <section class="card" id="troubleshooting">
+    <div class="section-head">
+      <h2>6. Quick Troubleshooting</h2>
+      <span class="pill amber">Help</span>
+    </div>
+    <table>
+      <thead><tr><th>Issue</th><th>Fix</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>App won't open or closed with an error</td>
+          <td>Check if SpottyPlaylist is already running in the Windows system tray or Task Manager. If it exited with an error, open <code>%LOCALAPPDATA%\CommunityPlaylistManager\crash.log</code>.</td>
+        </tr>
+        <tr>
+          <td>Discord bot is online but ignores links</td>
+          <td>Enable <strong>Message Content Intent</strong> in the Discord Developer Portal and ensure the bot has <strong>View Channels</strong>, <strong>Read Message History</strong>, <strong>Send Messages</strong>, and <strong>Embed Links</strong> in the mapped channel.</td>
+        </tr>
+        <tr>
+          <td>Twitch Channel Points returns HTTP 403</td>
+          <td>The broadcaster account must be Twitch <strong>Affiliate or Partner</strong>. If you signed in with a bot account first, sign in with your main channel under <strong>Broadcaster Account</strong> and move the bot to <strong>Bot Account</strong>.</td>
+        </tr>
+        <tr>
+          <td>Twitch reward redeemed but no track added</td>
+          <td>Make sure the custom reward has <strong>Require Viewer to Enter Text</strong> turned ON in Twitch Creator Dashboard and is mapped to at least one playlist in <strong>Twitch Mapping</strong>.</td>
+        </tr>
+        <tr>
+          <td>Silent update didn't finish</td>
+          <td>Check <code>%LOCALAPPDATA%\CommunityPlaylistManager\update.log</code> and <code>inno_update.log</code>. You can also download <code>SpottyPlaylist-Setup.exe</code> directly and choose <strong>Update</strong> (all data is kept).</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <footer>
+    SpottyPlaylist &middot; Pure-Rust Windows Desktop App &middot;
+    <a href="https://github.com/DEADALWAYS-4545/SpottyPlaylist/releases">Releases</a> &middot;
+    <a href="https://github.com/DEADALWAYS-4545/SpottyPlaylist">Source on GitHub</a>
+  </footer>
+</div>
+</body>
+</html>

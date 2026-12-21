@@ -19,19 +19,24 @@ pub const DEFAULT_UPDATER_MANIFEST_URL: &str =
 pub const DEFAULT_UPDATER_RELEASES_LIST_URL: &str =
     "https://api.github.com/repos/DEADALWAYS-4545/SpottyPlaylist/releases?per_page=20";
 
+/// Permanent direct download URL for the standalone HTML setup guide (opened in the user's browser).
+pub const SETUP_GUIDE_URL: &str =
+    "https://github.com/DEADALWAYS-4545/SpottyPlaylist/releases/latest/download/SpottyPlaylist-Setup-Guide.html";
+
 /// Release notes displayed in **Settings → Updates** for the current build.
 pub const CURRENT_RELEASE_NOTES: &str = "\
+• Full Twitch support included: one-click browser sign-in (Broadcaster & Bot) in both Setup Wizard and Settings.\n\
+• Twitch Channel Points auto-fetch + multi-reward & multi-command playlist rules.\n\
+• Downloadable HTML Setup Guide (Install, Spotify, Discord Bot, Twitch, and Troubleshooting).\n\
 • Silent Discord/Steam-style Update & Restart (no installer wizard box).\n\
-• Twitch one-click browser sign-in (Broadcaster & Bot) is now included in the First-Run Setup Wizard.\n\
+• Permanent direct installer download link (SpottyPlaylist-Setup.exe) on GitHub Releases.\n\
 • Automatic CRLF/LF SQLite migration checksum repair prevents startup crashes across builds.\n\
-• Crash logger and native Windows error dialog catch fatal startup errors.\n\
-• Streamlined Settings → Updates screen and compact floating Save pill.\n\n\
+• Crash logger and native Windows error dialog catch fatal startup errors.\n\n\
 • Pure-Rust native Windows app (zero HTML, zero WebView2, zero OpenSSL)\n\
 • Spotify 2026 /items API with silent token refresh & rotation\n\
 • Discord multi-channel routing (1:1, Broadcast, Tag prefixes) & downtime catch-up\n\
 • Discord approval permissions: User IDs, Roles, Server Admins, and Usernames\n\
 • Optional approver-only vs. public Discord button feedback toggle\n\
-• Twitch Channel Points auto-fetch + multi-reward & multi-command playlist rules\n\
 • 3-tier per-playlist duplicate detection with local SQLite history & CSV/JSON export\n\
 • Local submitter & approver name logging (never sent to Spotify)\n\
 • Windows DPAPI token encryption, single-instance guard & system tray background mode\n\

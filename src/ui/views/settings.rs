@@ -1508,6 +1508,16 @@ fn tab_updates(
                     include_beta: Some(state.settings.updater_include_beta),
                 });
             }
+            if accessible_button(
+                ui,
+                "Download Setup Guide (HTML)",
+                "Open/download the complete SpottyPlaylist Setup Guide (Install, Spotify, Discord Bot, Twitch)",
+            )
+            .clicked()
+            {
+                ui.ctx()
+                    .open_url(egui::OpenUrl::new_tab(crate::updater::SETUP_GUIDE_URL));
+            }
             if let Some(res) = &state.update_check_status {
                 match res {
                     Ok(Some(u)) => {

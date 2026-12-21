@@ -7,10 +7,10 @@
 ; Zero external dependencies (no WebView2, no OpenSSL, no VCRedist downloader required).
 
 #ifndef MyAppVersion
-  #define MyAppVersion "0.1.2"
+  #define MyAppVersion "0.1.3"
 #endif
 #ifndef MyAppNumericVersion
-  #define MyAppNumericVersion "0.1.2.0"
+  #define MyAppNumericVersion "0.1.3.0"
 #endif
 
 #define MyAppName "SpottyPlaylist"
@@ -63,6 +63,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 ; `ignoreversion` ensures Repair always restores clean application binaries.
 Source: "..\target\release\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion isreadme
+Source: "..\docs\SETUP_GUIDE.html"; DestDir: "{app}"; DestName: "SpottyPlaylist-Setup-Guide.html"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"

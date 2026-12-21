@@ -9,6 +9,7 @@ A **pure-Rust native Windows desktop application** (`eframe` / `egui`, GPU-rende
 **[⬇ Download SpottyPlaylist (Latest Windows Installer)](https://github.com/DEADALWAYS-4545/SpottyPlaylist/releases/latest/download/SpottyPlaylist-Setup.exe)**
 
 - **[All Versions & Beta Releases](https://github.com/DEADALWAYS-4545/SpottyPlaylist/releases)** — browse every stable release and beta pre-release.
+- **[Download Setup Guide (HTML)](https://github.com/DEADALWAYS-4545/SpottyPlaylist/releases/latest/download/SpottyPlaylist-Setup-Guide.html)** — step-by-step instructions for installing SpottyPlaylist, setting up **Spotify**, creating a **Discord Bot**, and connecting **Twitch** (also viewable in the repo at [`docs/SETUP_GUIDE.html`](docs/SETUP_GUIDE.html) and bundled offline inside the install folder).
 - Supports **Install**, **Update** (keeps all songs, settings, and logins), **Repair** (restores clean binaries & shortcuts), and **Uninstall** (asks before deleting local data).
 - Zero external dependencies — no WebView2, OpenSSL, or extra runtimes required.
 
@@ -82,6 +83,8 @@ cargo build --release
 Outputs:
 - `target\release\SpottyPlaylist.exe` — standalone portable executable with embedded icon
 - `dist\SpottyPlaylist-Setup-<version>.exe` — 64-bit Windows installer (Install / Update / Repair / Uninstall)
+- `dist\SpottyPlaylist-Setup.exe` — versionless copy for the permanent latest download link
+- `dist\SpottyPlaylist-Setup-Guide.html` — standalone HTML Setup Guide
 - `dist\SpottyPlaylist-Setup-<version>.exe.sha256`
 
 ---
