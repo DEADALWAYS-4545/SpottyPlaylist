@@ -20,6 +20,7 @@ use spotty_playlist::worker::BackgroundWorker;
 
 fn main() {
     init_tracing();
+    install_crash_logger();
 
     // Acquire the session-scoped single-instance mutex BEFORE creating the Tokio runtime,
     // SQLite/WAL connection, tray icon, or eframe window.
@@ -39,7 +40,8 @@ fn main() {
     let db_path = match db::default_db_path() {
         Ok(p) => p,
         Err(err) => {
-            error!(error = %err, "failed to resolve local application data directory");
+            let msg = format!("Failed to resolve local application data directory: {err}");
+            report_fatal_error(&msg);
             return;
         }
     };
@@ -49,7 +51,8 @@ fn main() {
     let rt = match RuntimeBuilder::new_multi_thread().enable_all().build() {
         Ok(r) => r,
         Err(err) => {
-            error!(error = %err, "failed to initialize Tokio runtime");
+            let msg = format!("Failed to initialize Tokio runtime: {err}");
+            report_fatal_error(&msg);
             return;
         }
     };
@@ -114,7 +117,8 @@ fn main() {
     let (pool, protector) = match init_res {
         Ok(pair) => pair,
         Err(err) => {
-            error!(error = %err, "failed to initialize SQLite database");
+            let msg = format!("Failed to initialize SQLite database: {err}");
+            report_fatal_error(&msg);
             return;
         }
     };
@@ -215,7 +219,8 @@ fn main() {
     );
 
     if let Err(err) = run_res {
-        error!(error = %err, "eframe exited with error");
+        let msg = format!("Desktop UI failed to start or exited with an error: {err}");
+        report_fatal_error(&msg);
     }
 
     // Always signal clean shutdown even if the OS closed the window directly
@@ -242,3 +247,70 @@ fn init_tracing() {
         .unwrap_or_else(|_| EnvFilter::new("spotty_playlist=info,warn"));
     tracing_subscriber::fmt().with_env_filter(filter).init();
 }
+
+fn append_crash_log(message: &str) {
+    if let Ok(dir) = db::default_data_dir() {
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("crash.log");
+        if let Ok(mut file) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+        {
+            use std::io::Write;
+            let ts = chrono::Utc::now().to_rfc3339();
+            let _ = writeln!(file, "[{ts}] {message}");
+        }
+    }
+}
+
+fn report_fatal_error(message: &str) {
+    error!(error = %message, "fatal startup/runtime error");
+    append_crash_log(message);
+    show_error_dialog("SpottyPlaylist Error", message);
+}
+
+fn install_crash_logger() {
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let msg = format!("PANIC: {info}");
+        append_crash_log(&msg);
+        show_error_dialog(
+            "SpottyPlaylist Crashed",
+            &format!("{msg}\n\nDetails were saved to crash.log in your SpottyPlaylist data folder."),
+        );
+        default_hook(info);
+    }));
+}
+
+#[cfg(target_os = "windows")]
+fn show_error_dialog(title: &str, message: &str) {
+    use core::ffi::c_void;
+    const MB_ICONERROR: u32 = 0x0000_0010;
+    const MB_OK: u32 = 0x0000_0000;
+
+    #[link(name = "user32")]
+    extern "system" {
+        fn MessageBoxW(
+            hwnd: *mut c_void,
+            lp_text: *const u16,
+            lp_caption: *const u16,
+            u_type: u32,
+        ) -> i32;
+    }
+
+    let wide_msg: Vec<u16> = message.encode_utf16().chain(std::iter::once(0)).collect();
+    let wide_title: Vec<u16> = title.encode_utf16().chain(std::iter::once(0)).collect();
+    // SAFETY: Both strings are NUL-terminated UTF-16 buffers valid for the call duration.
+    unsafe {
+        MessageBoxW(
+            std::ptr::null_mut(),
+            wide_msg.as_ptr(),
+            wide_title.as_ptr(),
+            MB_OK | MB_ICONERROR,
+        );
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn show_error_dialog(_title: &str, _message: &str) {}

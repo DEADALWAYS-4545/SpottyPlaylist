@@ -1064,11 +1064,15 @@ impl eframe::App for CommunityPlaylistApp {
                                                     Some(upd.version.clone());
                                             }
                                             if self.state.update_downloading {
-                                                muted_caption(ui, "Downloading...", &palette);
+                                                muted_caption(
+                                                    ui,
+                                                    "Installing update...",
+                                                    &palette,
+                                                );
                                             } else if primary_button(
                                                 ui,
-                                                "Download & Update",
-                                                "Download installer, verify checksum, and launch update",
+                                                "Update & Restart",
+                                                "Download update silently, verify checksum, apply, and restart SpottyPlaylist automatically",
                                                 &palette,
                                             )
                                             .clicked()

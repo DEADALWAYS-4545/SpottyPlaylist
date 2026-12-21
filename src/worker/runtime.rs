@@ -489,8 +489,11 @@ impl BackgroundWorker {
                             tokio::spawn(async move {
                                 let dest_dir = std::env::temp_dir().join("SpottyPlaylistUpdates");
                                 let res = match updater::download_and_verify_update(&update, &dest_dir).await {
-                                    Ok(path) => match updater::launch_installer(&path) {
-                                        Ok(()) => Ok(format!("Launching installer for v{}...", update.version)),
+                                    Ok(path) => match updater::launch_silent_update_and_relaunch(&path, &update.download_url) {
+                                        Ok(()) => Ok(format!(
+                                            "Installing v{} — SpottyPlaylist will restart automatically...",
+                                            update.version
+                                        )),
                                         Err(e) => Err(e),
                                     },
                                     Err(e) => Err(e),

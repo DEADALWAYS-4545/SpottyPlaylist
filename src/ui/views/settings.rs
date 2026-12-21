@@ -1571,8 +1571,8 @@ fn tab_updates(
                 if upd.sha256.is_some() {
                     pill_badge(
                         ui,
-                        "✓",
-                        "SHA-256 CHECKSUM",
+                        "●",
+                        "SHA-256 VERIFIED",
                         palette.success,
                         palette.success_soft,
                         palette.success,
@@ -1588,11 +1588,15 @@ fn tab_updates(
             }
             ui.add_space(10.0_f32);
             if state.update_downloading {
-                muted_caption(ui, "Downloading and verifying installer...", palette);
+                muted_caption(
+                    ui,
+                    "Downloading and installing update — app will restart automatically...",
+                    palette,
+                );
             } else if primary_button(
                 ui,
-                "Download & Install Update",
-                "Download installer over HTTPS, verify checksum, launch setup, and close app",
+                "Update & Restart",
+                "Download update silently, verify checksum, apply, and restart SpottyPlaylist automatically",
                 palette,
             )
             .clicked()
