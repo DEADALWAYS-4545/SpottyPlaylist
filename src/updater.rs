@@ -25,6 +25,9 @@ pub const SETUP_GUIDE_URL: &str =
 
 /// Release notes displayed in **Settings → Updates** for the current build.
 pub const CURRENT_RELEASE_NOTES: &str = "\
+• Fixed a bug where closing SpottyPlaylist with Minimize to Tray disabled could reopen the app after an in-app update.\n\
+• Fixed missing square glyphs on update notification pills.\n\
+• Prevented duplicate beta builds on stable Release commits.\n\n\
 • Full Twitch support included: one-click browser sign-in (Broadcaster & Bot) in both Setup Wizard and Settings.\n\
 • Twitch Channel Points auto-fetch + multi-reward & multi-command playlist rules.\n\
 • Downloadable HTML Setup Guide (Install, Spotify, Discord Bot, Twitch, and Troubleshooting).\n\
@@ -525,34 +528,45 @@ pub fn build_silent_update_script(
     $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
     $useRunAs = ${needs_uac} -and (-not $isAdmin)
     Write-UpdateLog ("Running silent setup: args=" + ($setupArgs -join ' ') + " isAdmin=$isAdmin useRunAs=$useRunAs")
+    # IMPORTANT: Do NOT use `Start-Process -Wait`! In PowerShell, `-Wait` waits for the entire
+    # child process tree — including the relaunched SpottyPlaylist.exe — which keeps this helper
+    # alive until the user closes the app and then erroneously relaunches it!
+    # `$proc.WaitForExit(ms)` waits strictly for the Setup process itself.
     if ($useRunAs) {{
-        $proc = Start-Process -FilePath $asset -ArgumentList $setupArgs -Verb RunAs -Wait -PassThru
+        $proc = Start-Process -FilePath $asset -ArgumentList $setupArgs -Verb RunAs -PassThru
     }} else {{
-        $proc = Start-Process -FilePath $asset -ArgumentList $setupArgs -Wait -PassThru
+        $proc = Start-Process -FilePath $asset -ArgumentList $setupArgs -PassThru
     }}
-    $code = $proc.ExitCode
-    Write-UpdateLog "Silent setup finished with exit code: $code"
-    if ($code -ne 0) {{
+    if (-not $proc.WaitForExit(120000)) {{
         $updateFailed = $true
-        $failureMsg = "SpottyPlaylist silent update exited with code $code.`n`nLogs:`n$updateLog`n$innoLog"
+        $failureMsg = "SpottyPlaylist silent update timed out after 120s.`n`nLogs:`n$updateLog`n$innoLog"
+        Write-UpdateLog "Silent setup timed out after 120s (pid=$($proc.Id))"
     }} else {{
-        Remove-Item -Path $asset -Force -ErrorAction SilentlyContinue
-        foreach ($rk in @(
-            'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{{B3F5E4A1-8E6C-4C1B-9A2D-7F1E4C9B8A30}}_is1',
-            'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{{B3F5E4A1-8E6C-4C1B-9A2D-7F1E4C9B8A30}}_is1'
-        )) {{
-            if (Test-Path $rk) {{
-                $loc = (Get-ItemProperty -Path $rk -Name InstallLocation -ErrorAction SilentlyContinue).InstallLocation
-                if ($loc) {{
-                    $candidate = Join-Path $loc 'SpottyPlaylist.exe'
-                    if (Test-Path $candidate) {{
-                        $relaunchExe = $candidate
-                        break
+        $proc.Refresh()
+        $code = $proc.ExitCode
+        Write-UpdateLog "Silent setup finished with exit code: $code"
+        if ($code -ne 0) {{
+            $updateFailed = $true
+            $failureMsg = "SpottyPlaylist silent update exited with code $code.`n`nLogs:`n$updateLog`n$innoLog"
+        }} else {{
+            Remove-Item -Path $asset -Force -ErrorAction SilentlyContinue
+            foreach ($rk in @(
+                'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{{B3F5E4A1-8E6C-4C1B-9A2D-7F1E4C9B8A30}}_is1',
+                'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{{B3F5E4A1-8E6C-4C1B-9A2D-7F1E4C9B8A30}}_is1'
+            )) {{
+                if (Test-Path $rk) {{
+                    $loc = (Get-ItemProperty -Path $rk -Name InstallLocation -ErrorAction SilentlyContinue).InstallLocation
+                    if ($loc) {{
+                        $candidate = Join-Path $loc 'SpottyPlaylist.exe'
+                        if (Test-Path $candidate) {{
+                            $relaunchExe = $candidate
+                            break
+                        }}
                     }}
                 }}
             }}
+            Write-UpdateLog "Silent setup succeeded; relaunch target=$relaunchExe"
         }}
-        Write-UpdateLog "Silent setup succeeded; relaunch target=$relaunchExe"
     }}"#
         )
     } else {

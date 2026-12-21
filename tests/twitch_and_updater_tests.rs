@@ -599,6 +599,9 @@ fn silent_updater_script_handles_elevation_logging_and_portable_swap() {
     assert!(admin_setup_script.contains("'/VERYSILENT'"));
     assert!(admin_setup_script.contains("'/SPOTTYUPDATE=1'"));
     assert!(admin_setup_script.contains("'/CLOSEAPPLICATIONS'"));
+    assert!(admin_setup_script.contains("Start-Process -FilePath $asset -ArgumentList $setupArgs -Verb RunAs -PassThru"));
+    assert!(!admin_setup_script.contains("-Wait -PassThru"));
+    assert!(admin_setup_script.contains("WaitForExit(120000)"));
     assert!(admin_setup_script.contains("Show-UpdatePopup"));
     assert!(admin_setup_script.contains("inno_update.log"));
     assert!(admin_setup_script.contains("update.log"));

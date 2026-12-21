@@ -1521,7 +1521,7 @@ fn tab_updates(
             if let Some(res) = &state.update_check_status {
                 match res {
                     Ok(Some(u)) => {
-                        status_pill(ui, "↑", &format!("Update v{} available", u.version), palette.info)
+                        status_pill(ui, "●", &format!("Update v{} available", u.version), palette.info)
                     }
                     Ok(None) => status_pill(ui, "●", "You are on the latest version", palette.success),
                     Err(e) => status_pill(ui, "▲", e, palette.danger),

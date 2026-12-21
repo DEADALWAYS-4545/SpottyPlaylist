@@ -1003,7 +1003,7 @@ impl eframe::App for CommunityPlaylistApp {
             let (sym, fg, bg) = match toast.level.as_str() {
                 "error" => ("▲", palette.danger, palette.danger_soft),
                 "warn" => ("●", palette.warning, palette.warning_soft),
-                _ => ("✓", palette.success, palette.success_soft),
+                _ => ("●", palette.success, palette.success_soft),
             };
             egui::TopBottomPanel::bottom("toast_bar")
                 .frame(
@@ -1045,7 +1045,7 @@ impl eframe::App for CommunityPlaylistApp {
                                 ui.horizontal_wrapped(|ui| {
                                     pill_badge(
                                         ui,
-                                        "↑",
+                                        "●",
                                         &format!("UPDATE v{}", upd.version),
                                         palette.info,
                                         palette.canvas,
