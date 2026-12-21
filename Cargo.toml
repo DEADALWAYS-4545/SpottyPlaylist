@@ -1,0 +1,77 @@
+[package]
+name = "spotty-playlist"
+version = "0.1.0"
+edition = "2021"
+description = "Pure-Rust native Windows desktop app for anonymous Discord-to-Spotify community playlists"
+license = "MIT"
+rust-version = "1.78"
+
+[lib]
+name = "spotty_playlist"
+path = "src/lib.rs"
+
+[[bin]]
+name = "SpottyPlaylist"
+path = "src/main.rs"
+
+[dependencies]
+# Async runtime & cancellation
+tokio = { version = "1.40", features = ["rt-multi-thread", "macros", "sync", "time", "signal", "net"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+async-trait = "0.1"
+
+# Discord (Serenity 0.12 — strictly rustls_backend, no native-tls / OpenSSL)
+serenity = { version = "0.12", default-features = false, features = [
+    "client",
+    "gateway",
+    "model",
+    "cache",
+    "builder",
+    "http",
+    "rustls_backend",
+] }
+
+# HTTP / Spotify Web API (direct REST calls, strictly rustls-tls, no wrapper crate)
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+base64 = "0.22"
+
+# Embedded SQLite database (local file only — no TLS drivers)
+sqlx = { version = "0.8", default-features = false, features = [
+    "runtime-tokio",
+    "sqlite",
+    "migrate",
+    "macros",
+] }
+
+# Utilities & structured logging
+chrono = { version = "0.4", features = ["serde"] }
+regex = "1.11"
+thiserror = "2.0"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+directories = "5.0"
+
+# Twitch WebSocket (EventSub + IRC over rustls) & Update SHA-256 verification (already cached in Cargo.lock)
+tokio-tungstenite = { version = "0.21", features = ["rustls-tls-webpki-roots"] }
+futures-util = "0.3"
+sha2 = "0.10"
+hex = "0.4"
+
+# Phase 3 GUI / System Tray / Native Dialogs / Export (zero HTML, zero WebView2)
+eframe = { version = "0.31", features = ["accesskit", "persistence"] }
+egui = "0.31"
+egui_extras = { version = "0.31", features = ["serde"] }
+tray-icon = "0.19"
+rfd = "0.15"
+csv = "1.3"
+
+[dev-dependencies]
+tokio = { version = "1.40", features = ["full"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+opt-level = 3

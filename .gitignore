@@ -1,0 +1,17 @@
+# Rust build artifacts & installer output
+/target/
+/dist/
+*.rs.bk
+
+# Local SQLite database & logs (never commit user data or tokens)
+*.db
+*.db-wal
+*.db-shm
+*.log
+/backups/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
