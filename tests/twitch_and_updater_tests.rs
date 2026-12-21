@@ -564,3 +564,55 @@ fn twitch_multi_reward_and_multi_command_rules_deduplicate_targets() {
     assert_eq!(args, "https://open.spotify.com/track/4iV5W9uYEdYUVa79Axb7Rh");
     assert_eq!(targets.len(), 2);
 }
+
+#[test]
+fn silent_updater_script_handles_elevation_logging_and_portable_swap() {
+    use std::path::Path;
+    use spotty_playlist::updater::{
+        build_silent_update_script, install_path_requires_elevation, is_setup_installer_url,
+        ps_single_quote,
+    };
+
+    assert!(is_setup_installer_url(
+        "https://github.com/DEADALWAYS-4545/SpottyPlaylist/releases/download/v0.1.2-beta.1/SpottyPlaylist-Setup-0.1.2-beta.1.exe"
+    ));
+    assert!(!is_setup_installer_url(
+        "https://github.com/DEADALWAYS-4545/SpottyPlaylist/releases/download/v0.1.2-beta.1/SpottyPlaylist.exe"
+    ));
+    assert!(install_path_requires_elevation(Path::new(
+        "C:\\Program Files\\SpottyPlaylist\\SpottyPlaylist.exe"
+    )));
+    assert!(!install_path_requires_elevation(Path::new(
+        "E:\\Tools\\SpottyPlaylist\\SpottyPlaylist.exe"
+    )));
+    assert_eq!(ps_single_quote("C:\\O'Brien\\App"), "'C:\\O''Brien\\App'");
+
+    let admin_setup_script = build_silent_update_script(
+        Path::new("C:\\Temp\\SpottyPlaylist-Update-0.1.2.exe"),
+        Path::new("C:\\Program Files\\SpottyPlaylist\\SpottyPlaylist.exe"),
+        4242,
+        true,
+        Path::new("C:\\Users\\Test\\AppData\\Local\\CommunityPlaylistManager"),
+    );
+    assert!(admin_setup_script.contains("$useRunAs = $true -and (-not $isAdmin)"));
+    assert!(admin_setup_script.contains("if ($true -and (-not $updateFailed))"));
+    assert!(admin_setup_script.contains("'/VERYSILENT'"));
+    assert!(admin_setup_script.contains("'/SPOTTYUPDATE=1'"));
+    assert!(admin_setup_script.contains("'/CLOSEAPPLICATIONS'"));
+    assert!(admin_setup_script.contains("Show-UpdatePopup"));
+    assert!(admin_setup_script.contains("inno_update.log"));
+    assert!(admin_setup_script.contains("update.log"));
+    assert!(admin_setup_script.contains("Start-Process -FilePath $relaunchExe"));
+
+    let portable_script = build_silent_update_script(
+        Path::new("C:\\Temp\\SpottyPlaylist-Update-0.1.2.exe"),
+        Path::new("E:\\My Apps\\SpottyPlaylist.exe"),
+        9999,
+        false,
+        Path::new("C:\\Temp\\logs"),
+    );
+    assert!(portable_script.contains("if ($false -and (-not $updateFailed))"));
+    assert!(portable_script.contains(".old"));
+    assert!(portable_script.contains("Move-Item"));
+    assert!(portable_script.contains("Show-UpdatePopup"));
+}

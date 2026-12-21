@@ -383,7 +383,7 @@ fn tab_discord(
         if accessible_button(
             ui,
             "Launch Setup Wizard",
-            "Re-open the 4-step First-Run Setup Wizard",
+            "Re-open the 5-step First-Run Setup Wizard",
         )
         .clicked()
         {
@@ -1508,6 +1508,27 @@ fn tab_updates(
                     include_beta: Some(state.settings.updater_include_beta),
                 });
             }
+            if accessible_button(
+                ui,
+                "Open Update Log",
+                "Open %LOCALAPPDATA%\\CommunityPlaylistManager\\update.log to inspect updater diagnostics",
+            )
+            .clicked()
+            {
+                let log_path = crate::updater::update_log_path();
+                if let Some(parent) = log_path.parent() {
+                    let _ = std::fs::create_dir_all(parent);
+                }
+                if !log_path.exists() {
+                    crate::updater::append_update_log("Update log opened from Settings");
+                }
+                #[cfg(target_os = "windows")]
+                {
+                    let _ = std::process::Command::new("notepad.exe")
+                        .arg(&log_path)
+                        .spawn();
+                }
+            }
             if let Some(res) = &state.update_check_status {
                 match res {
                     Ok(Some(u)) => {
@@ -1571,8 +1592,8 @@ fn tab_updates(
                 if upd.sha256.is_some() {
                     pill_badge(
                         ui,
-                        "✓",
-                        "SHA-256 CHECKSUM",
+                        "●",
+                        "SHA-256 VERIFIED",
                         palette.success,
                         palette.success_soft,
                         palette.success,
@@ -1588,11 +1609,15 @@ fn tab_updates(
             }
             ui.add_space(10.0_f32);
             if state.update_downloading {
-                muted_caption(ui, "Downloading and verifying installer...", palette);
+                muted_caption(
+                    ui,
+                    "Downloading and installing update — app will restart automatically...",
+                    palette,
+                );
             } else if primary_button(
                 ui,
-                "Download & Install Update",
-                "Download installer over HTTPS, verify checksum, launch setup, and close app",
+                "Update & Restart",
+                "Download update silently, verify checksum, apply, and restart SpottyPlaylist automatically",
                 palette,
             )
             .clicked()

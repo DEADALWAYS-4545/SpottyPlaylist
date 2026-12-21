@@ -1,13 +1,16 @@
 use egui::{CornerRadius, Margin, RichText, Stroke, Ui};
 
-use crate::types::{BootstrapPolicy, NewRoutingRule, RoutingMode, SensitivityPreset, UiCommand};
+use crate::types::{
+    BootstrapPolicy, NewRoutingRule, RoutingMode, SensitivityPreset, TwitchConnectionState,
+    UiCommand,
+};
 use crate::ui::a11y::{
     accessible_button, danger_button, pill_badge, primary_button, secret_text_edit, status_pill,
 };
 use crate::ui::state::{AppView, UiState};
 use crate::ui::theme::{card_frame, muted_caption, section_title, sub_card_frame, AppPalette};
 
-/// Centered, breathable 4-step First-Run Setup Wizard card (100% in-app configuration).
+/// Centered, breathable 5-step First-Run Setup Wizard card (100% in-app configuration).
 pub fn show(
     ui: &mut Ui,
     state: &mut UiState,
@@ -56,8 +59,8 @@ pub fn show(
 
                 ui.add_space(16.0_f32);
 
-                // Modern 4-step progress indicator
-                let steps = ["Spotify", "Discord Bot", "First Route", "Preferences"];
+                // Modern 5-step progress indicator
+                let steps = ["Spotify", "Discord Bot", "Twitch", "First Route", "Preferences"];
                 ui.horizontal_wrapped(|ui| {
                     for (idx, label) in steps.iter().enumerate() {
                         let (sym, fg, bg, border) = if idx == state.wizard_step {
@@ -96,7 +99,8 @@ pub fn show(
                     match state.wizard_step {
                         0 => step_spotify(ui, state, palette, send),
                         1 => step_discord(ui, state, palette, send),
-                        2 => step_routing(ui, state, palette, send),
+                        2 => step_twitch(ui, state, palette, send),
+                        3 => step_routing(ui, state, palette, send),
                         _ => step_preferences(ui, state, palette),
                     }
 
@@ -126,7 +130,7 @@ pub fn show(
                         }
 
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if state.wizard_step < 3 {
+                            if state.wizard_step < 4 {
                                 if primary_button(
                                     ui,
                                     "Next Step →",
@@ -139,7 +143,7 @@ pub fn show(
                                 }
                             } else if primary_button(
                                 ui,
-                                "✓  Finish Setup",
+                                "Finish Setup",
                                 "Save configuration and start syncing",
                                 palette,
                             )
@@ -371,6 +375,238 @@ fn step_discord(
     });
 }
 
+fn step_twitch(
+    ui: &mut Ui,
+    state: &mut UiState,
+    palette: &AppPalette,
+    send: &dyn Fn(UiCommand),
+) {
+    let broadcaster_signed_in = !state.settings.twitch_refresh_token.trim().is_empty()
+        && !state.settings.twitch_channel_login.trim().is_empty();
+    let bot_signed_in = !state.settings.twitch_bot_refresh_token.trim().is_empty()
+        && !state.settings.twitch_bot_login.trim().is_empty();
+
+    ui.horizontal_wrapped(|ui| {
+        section_title(ui, "Twitch Integration (Optional)", palette);
+        let tw = match &state.status.twitch {
+            TwitchConnectionState::Connected { channel_login } => (
+                "●",
+                format!("Connected (#{channel_login})"),
+                palette.success,
+            ),
+            TwitchConnectionState::Connecting => ("◐", "Connecting".to_string(), palette.warning),
+            TwitchConnectionState::AuthError(_) => ("▲", "Error".to_string(), palette.danger),
+            TwitchConnectionState::Disconnected => ("○", "Offline".to_string(), palette.muted),
+            TwitchConnectionState::NotConfigured => {
+                ("○", "Not Connected".to_string(), palette.muted)
+            }
+            TwitchConnectionState::Disabled => ("○", "Optional".to_string(), palette.muted),
+        };
+        status_pill(ui, tw.0, &tw.1, tw.2);
+    });
+    muted_caption(
+        ui,
+        "Sign in with Twitch in your browser to accept Channel Points redemptions and !sr chat commands — no API keys needed. Skip this step if you only use Discord.",
+        palette,
+    );
+    ui.add_space(12.0_f32);
+
+    // Broadcaster Account
+    sub_card_frame(palette).show(ui, |ui| {
+        ui.set_min_width(ui.available_width());
+        ui.label(
+            RichText::new("Broadcaster Account (Channel Points & Channel)")
+                .strong()
+                .size(13.0_f32),
+        );
+        muted_caption(
+            ui,
+            "Use your Affiliate/Partner Twitch account if you want Channel Points rewards.",
+            palette,
+        );
+        ui.add_space(8.0_f32);
+
+        if broadcaster_signed_in {
+            ui.horizontal_wrapped(|ui| {
+                pill_badge(
+                    ui,
+                    "●",
+                    "SIGNED IN",
+                    palette.success,
+                    palette.success_soft,
+                    palette.success,
+                );
+                ui.label(
+                    RichText::new(format!("#{}", state.settings.twitch_channel_login))
+                        .strong()
+                        .color(palette.text_primary),
+                );
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if danger_button(
+                        ui,
+                        "Sign Out",
+                        "Disconnect Twitch broadcaster account",
+                        palette,
+                    )
+                    .clicked()
+                    {
+                        send(UiCommand::DisconnectTwitch);
+                    }
+                });
+            });
+            ui.add_space(6.0_f32);
+            ui.checkbox(
+                &mut state.settings.twitch_enabled,
+                "Enable Twitch integration on startup",
+            );
+        } else if let Some((_code, uri)) = state.twitch_login_pending.clone() {
+            ui.label(
+                RichText::new("Waiting for Twitch authorization in your browser...")
+                    .strong()
+                    .color(palette.text_primary),
+            );
+            ui.add_space(6.0_f32);
+            ui.horizontal_wrapped(|ui| {
+                if accessible_button(
+                    ui,
+                    "Open Browser Again",
+                    "Re-open Twitch authorization page in your browser",
+                )
+                .clicked()
+                {
+                    ui.ctx().open_url(egui::OpenUrl::new_tab(uri));
+                }
+                if danger_button(ui, "Cancel", "Cancel Twitch sign-in", palette).clicked() {
+                    state.twitch_login_pending = None;
+                    state.twitch_login_starting = false;
+                    send(UiCommand::CancelTwitchDeviceLogin);
+                }
+            });
+        } else {
+            ui.horizontal_wrapped(|ui| {
+                if state.twitch_login_starting {
+                    muted_caption(ui, "Opening Twitch in your browser...", palette);
+                } else if primary_button(
+                    ui,
+                    "Sign in as Broadcaster",
+                    "Sign in with your Twitch account in your browser",
+                    palette,
+                )
+                .clicked()
+                {
+                    state.twitch_login_error = None;
+                    state.twitch_login_starting = true;
+                    send(UiCommand::StartTwitchDeviceLogin {
+                        client_id: state.settings.twitch_client_id.clone(),
+                    });
+                }
+                if let Some(err) = &state.twitch_login_error {
+                    status_pill(ui, "▲", err, palette.danger);
+                }
+            });
+        }
+    });
+
+    ui.add_space(10.0_f32);
+
+    // Optional separate Bot Account
+    sub_card_frame(palette).show(ui, |ui| {
+        ui.set_min_width(ui.available_width());
+        ui.label(
+            RichText::new("Bot Account (Optional — Chat Commands & Replies)")
+                .strong()
+                .size(13.0_f32),
+        );
+        muted_caption(
+            ui,
+            "Sign into a separate bot account if you want chat replies posted from your bot instead of your main channel.",
+            palette,
+        );
+        ui.add_space(8.0_f32);
+
+        if bot_signed_in {
+            ui.horizontal_wrapped(|ui| {
+                pill_badge(
+                    ui,
+                    "●",
+                    "BOT SIGNED IN",
+                    palette.info,
+                    palette.info_soft,
+                    palette.info,
+                );
+                ui.label(
+                    RichText::new(format!("#{}", state.settings.twitch_bot_login))
+                        .strong()
+                        .color(palette.text_primary),
+                );
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if danger_button(
+                        ui,
+                        "Sign Out Bot",
+                        "Disconnect Twitch bot account",
+                        palette,
+                    )
+                    .clicked()
+                    {
+                        send(UiCommand::DisconnectTwitchBot);
+                    }
+                });
+            });
+        } else if let Some(uri) = state.twitch_bot_login_pending.clone() {
+            ui.label(
+                RichText::new("Waiting for Bot authorization in your browser...")
+                    .strong()
+                    .color(palette.text_primary),
+            );
+            ui.add_space(6.0_f32);
+            ui.horizontal_wrapped(|ui| {
+                if accessible_button(
+                    ui,
+                    "Open Browser Again",
+                    "Re-open Twitch bot authorization page",
+                )
+                .clicked()
+                {
+                    ui.ctx().open_url(egui::OpenUrl::new_tab(uri));
+                }
+                if danger_button(ui, "Cancel", "Cancel Twitch bot sign-in", palette).clicked() {
+                    state.twitch_bot_login_pending = None;
+                    state.twitch_bot_login_starting = false;
+                    send(UiCommand::CancelTwitchDeviceLogin);
+                }
+            });
+        } else {
+            ui.horizontal_wrapped(|ui| {
+                if state.twitch_bot_login_starting {
+                    muted_caption(ui, "Opening Twitch in your browser...", palette);
+                } else if accessible_button(
+                    ui,
+                    "Sign in as Bot Account",
+                    "Sign into a separate Twitch account for chat replies",
+                )
+                .clicked()
+                {
+                    state.twitch_bot_login_error = None;
+                    state.twitch_bot_login_starting = true;
+                    send(UiCommand::StartTwitchBotLogin {
+                        client_id: state.settings.twitch_bot_client_id.clone(),
+                    });
+                }
+                if let Some(err) = &state.twitch_bot_login_error {
+                    status_pill(ui, "▲", err, palette.danger);
+                }
+            });
+        }
+    });
+
+    ui.add_space(8.0_f32);
+    muted_caption(
+        ui,
+        "Tip: After setup, open Twitch Mapping in the sidebar to assign Channel Points rewards and chat commands to playlists.",
+        palette,
+    );
+}
+
 fn step_routing(
     ui: &mut Ui,
     state: &mut UiState,
@@ -380,7 +616,7 @@ fn step_routing(
     section_title(ui, "First Channel-to-Playlist Rule (Optional)", palette);
     muted_caption(
         ui,
-        "You can add more channels, broadcast mirrors, and tag prefixes anytime in Routing Rules.",
+        "You can add more channels, broadcast mirrors, and tag prefixes anytime in Discord Mapping.",
         palette,
     );
     ui.add_space(12.0_f32);
