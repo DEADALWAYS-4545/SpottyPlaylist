@@ -305,6 +305,15 @@ impl CommunityPlaylistApp {
                     match res {
                         Ok(msg) => {
                             self.state.push_toast("info", msg);
+                            // A hidden viewport can stop processing Close before main
+                            // reaches its worker timeout. Bound the entire update exit.
+                            let _ = thread::Builder::new()
+                                .name("update-exit-watchdog".into())
+                                .spawn(|| {
+                                    thread::sleep(Duration::from_secs(8));
+                                    tracing::warn!("update shutdown timed out");
+                                    std::process::exit(0);
+                                });
                             self.state.quitting = true;
                         }
                         Err(err) => {

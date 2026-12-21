@@ -19,8 +19,11 @@ pub const DEFAULT_UPDATER_MANIFEST_URL: &str =
 pub const DEFAULT_UPDATER_RELEASES_LIST_URL: &str =
     "https://api.github.com/repos/DEADALWAYS-4545/SpottyPlaylist/releases?per_page=20";
 
-/// Release notes displayed in **Settings → Updates** for the current version (`v0.1.0`).
+/// Release notes displayed in **Settings → Updates** for the current build.
 pub const CURRENT_RELEASE_NOTES: &str = "\
+• SpottyPlaylist now reopens automatically after a successful in-app update.\n\
+• Setup waits for the previous instance to close, including when updating from older versions.\n\
+• A shutdown timeout helps prevent a background process from blocking manual launches.\n\n\
 • Pure-Rust native Windows app (zero HTML, zero WebView2, zero OpenSSL)\n\
 • Spotify 2026 /items API with silent token refresh & rotation\n\
 • Discord multi-channel routing (1:1, Broadcast, Tag prefixes) & downtime catch-up\n\
@@ -370,6 +373,7 @@ pub fn launch_installer(path: &Path) -> Result<(), String> {
         return Err("Downloaded update installer does not exist".to_string());
     }
     std::process::Command::new(path)
+        .args(["/SPOTTYUPDATE=1", "/NORESTART", "/LOG"])
         .spawn()
         .map_err(|e| format!("Failed to launch update installer: {e}"))?;
     Ok(())

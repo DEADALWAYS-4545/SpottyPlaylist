@@ -69,7 +69,8 @@ Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingD
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Flags: nowait runasoriginaluser; Check: IsAppUpdate
+Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent; Check: not IsAppUpdate
 
 [Code]
 var
@@ -79,6 +80,12 @@ var
   ExistingInstallDir: String;
   MaintenancePage: TInputOptionWizardPage;
   ClosingForUninstall: Boolean;
+  AppUpdate: Boolean;
+
+function IsAppUpdate(): Boolean;
+begin
+  Result := AppUpdate;
+end;
 
 function NextVersionPart(var S: String): Integer;
 var
@@ -161,7 +168,23 @@ end;
 function InitializeSetup(): Boolean;
 var
   RootKey: Integer;
+  Attempt: Integer;
 begin
+  // Released clients already use this filename but pass no command-line flags.
+  AppUpdate := (ExpandConstant('{param:SPOTTYUPDATE|0}') = '1') or
+    (Pos('spottyplaylist-update-', Lowercase(ExtractFileName(ExpandConstant('{srcexe}')))) = 1);
+  if AppUpdate then
+  begin
+    // Allow the UI, database and worker to close before Setup checks AppMutex.
+    // Leave the normal AppMutex prompt in place if shutdown stalls.
+    for Attempt := 1 to 100 do
+    begin
+      if not CheckForMutexes('{#MyAppMutex}') then
+        Break;
+      Sleep(100);
+    end;
+  end;
+
   ExistingInstallFound := False;
   ExistingVersion := '';
   ExistingUninstallExe := '';

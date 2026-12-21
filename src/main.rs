@@ -164,6 +164,9 @@ fn main() {
                 }
                 let _ = tokio::time::timeout(Duration::from_secs(2), worker_pool.close()).await;
             });
+            // Runtime teardown may wait indefinitely for blocking tasks. Include
+            // it in the shutdown deadline before telling main it is safe to join.
+            rt.shutdown_timeout(Duration::from_secs(1));
             let _ = worker_done_tx.send(());
         }) {
         Ok(h) => h,
