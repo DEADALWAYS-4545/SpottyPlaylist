@@ -6,7 +6,7 @@ A **pure-Rust native Windows desktop application** (`eframe` / `egui`, GPU-rende
 
 ## Download (Windows 64-bit)
 
-**[⬇ Download SpottyPlaylist v0.1.2 (Direct Installer Download)](https://github.com/DEADALWAYS-4545/SpottyPlaylist/releases/download/v0.1.2/SpottyPlaylist-Setup-0.1.2.exe)**
+**[⬇ Download SpottyPlaylist (Latest Windows Installer)](https://github.com/DEADALWAYS-4545/SpottyPlaylist/releases/latest/download/SpottyPlaylist-Setup.exe)**
 
 - **[All Versions & Beta Releases](https://github.com/DEADALWAYS-4545/SpottyPlaylist/releases)** — browse every stable release and beta pre-release.
 - Supports **Install**, **Update** (keeps all songs, settings, and logins), **Repair** (restores clean binaries & shortcuts), and **Uninstall** (asks before deleting local data).
@@ -15,7 +15,7 @@ A **pure-Rust native Windows desktop application** (`eframe` / `egui`, GPU-rende
 Verify a downloaded installer in PowerShell:
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\SpottyPlaylist-Setup-0.1.2.exe
+Get-FileHash -Algorithm SHA256 .\SpottyPlaylist-Setup.exe
 ```
 
 ### Automatic In-App Updates (Stable & Beta)

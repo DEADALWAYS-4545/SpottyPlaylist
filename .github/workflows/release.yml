@@ -109,8 +109,11 @@ jobs:
           .\scripts\build-installer.ps1 -VersionOverride "${{ steps.meta.outputs.version }}"
           $ver = "${{ steps.meta.outputs.version }}"
           $setup = "dist\SpottyPlaylist-Setup-$ver.exe"
+          $latestSetup = "dist\SpottyPlaylist-Setup.exe"
+          Copy-Item -Path $setup -Destination $latestSetup -Force
           $hash = (Get-FileHash -Path $setup -Algorithm SHA256).Hash.ToLowerInvariant()
           Add-Content -Path $env:GITHUB_ENV -Value "INSTALLER_PATH=$setup"
+          Add-Content -Path $env:GITHUB_ENV -Value "LATEST_INSTALLER_PATH=$latestSetup"
           Add-Content -Path $env:GITHUB_ENV -Value "INSTALLER_SHA256=$hash"
 
       - name: Build release notes
@@ -144,3 +147,4 @@ jobs:
           files: |
             ${{ env.INSTALLER_PATH }}
             ${{ env.INSTALLER_PATH }}.sha256
+            ${{ env.LATEST_INSTALLER_PATH }}
