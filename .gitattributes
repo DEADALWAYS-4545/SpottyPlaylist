@@ -1,0 +1,4 @@
+# sqlx::migrate! hashes raw file bytes at compile time (SHA-384).
+# Always check out SQL migrations with LF line endings so local Windows
+# builds and CI builds produce identical migration checksums.
+migrations/*.sql text eol=lf
