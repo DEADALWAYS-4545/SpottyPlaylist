@@ -285,3 +285,59 @@ async fn playlist_items_cache_supports_dedup_lookups() {
         .unwrap()
         .is_none());
 }
+
+#[tokio::test]
+async fn repairs_crlf_lf_migration_checksum_but_rejects_tampered_checksum() {
+    use sha2::{Digest, Sha384};
+    use spotty_playlist::db::repair_line_ending_migration_checksums;
+
+    let pool = open_in_memory().await.expect("open in-memory db");
+    let migrator = sqlx::migrate!("./migrations");
+
+    let first = migrator.iter().next().expect("at least one migration");
+    let lf_sql = first.sql.replace("\r\n", "\n");
+    let crlf_sql = lf_sql.replace('\n', "\r\n");
+    let crlf_hash = Sha384::digest(crlf_sql.as_bytes());
+    let lf_hash = Sha384::digest(lf_sql.as_bytes());
+
+    // Sanity check: sqlx::migrate! matches SHA-384 of the exact migration SQL bytes.
+    assert!(
+        first.checksum.as_ref() == lf_hash.as_slice()
+            || first.checksum.as_ref() == crlf_hash.as_slice()
+    );
+
+    // Simulate a database originally migrated with the opposite line ending.
+    let opposite_hash = if first.checksum.as_ref() == lf_hash.as_slice() {
+        crlf_hash.as_slice()
+    } else {
+        lf_hash.as_slice()
+    };
+    sqlx::query("UPDATE _sqlx_migrations SET checksum = ? WHERE version = ?")
+        .bind(opposite_hash)
+        .bind(first.version)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    // Self-heal must repair it cleanly and let migrator.run succeed.
+    let repaired = repair_line_ending_migration_checksums(&pool, &migrator)
+        .await
+        .unwrap();
+    assert_eq!(repaired, 1);
+    migrator.run(&pool).await.expect("migrator succeeds after repair");
+
+    // Genuine mismatch (tampered checksum) must NOT be rewritten and must still fail.
+    let bogus = vec![0xAA_u8; 48];
+    sqlx::query("UPDATE _sqlx_migrations SET checksum = ? WHERE version = ?")
+        .bind(bogus.as_slice())
+        .bind(first.version)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let repaired_bogus = repair_line_ending_migration_checksums(&pool, &migrator)
+        .await
+        .unwrap();
+    assert_eq!(repaired_bogus, 0);
+    assert!(migrator.run(&pool).await.is_err());
+}
