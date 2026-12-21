@@ -1471,6 +1471,16 @@ fn tab_updates(
                 palette.surface_elevated,
                 palette.border,
             );
+            if state.settings.updater_include_beta {
+                pill_badge(
+                    ui,
+                    "●",
+                    "BETA CHANNEL",
+                    palette.warning,
+                    palette.warning_soft,
+                    palette.warning,
+                );
+            }
         });
         muted_caption(
             ui,
@@ -1493,6 +1503,21 @@ fn tab_updates(
                 }
             },
         );
+        ui.separator();
+        setting_row(
+            ui,
+            "Include Beta / Pre-release updates",
+            Some("Opt into early beta builds published as GitHub Pre-releases before they become stable."),
+            palette,
+            |ui| {
+                if ui
+                    .checkbox(&mut state.settings.updater_include_beta, "")
+                    .changed()
+                {
+                    state.settings_dirty = true;
+                }
+            },
+        );
 
         ui.add_space(10.0_f32);
         ui.horizontal_wrapped(|ui| {
@@ -1505,6 +1530,7 @@ fn tab_updates(
             {
                 send(UiCommand::CheckForUpdates {
                     manifest_url_override: Some(state.settings.updater_manifest_url.clone()),
+                    include_beta: Some(state.settings.updater_include_beta),
                 });
             }
             if let Some(res) = &state.update_check_status {
@@ -1540,6 +1566,25 @@ fn tab_updates(
                     state.settings_dirty = true;
                 }
             });
+    });
+
+    ui.add_space(14.0_f32);
+    card_frame(palette).show(ui, |ui| {
+        ui.set_min_width(ui.available_width());
+        section_title(
+            ui,
+            &format!("What's New in v{}", env!("CARGO_PKG_VERSION")),
+            palette,
+        );
+        ui.add_space(6.0_f32);
+        sub_card_frame(palette).show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            ui.label(
+                RichText::new(crate::updater::CURRENT_RELEASE_NOTES)
+                    .size(12.5_f32)
+                    .color(palette.text_secondary),
+            );
+        });
     });
 
     if let Some(upd) = state.status.available_update.clone() {

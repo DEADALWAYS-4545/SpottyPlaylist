@@ -9,6 +9,9 @@
 #ifndef MyAppVersion
   #define MyAppVersion "0.1.0"
 #endif
+#ifndef MyAppNumericVersion
+  #define MyAppNumericVersion "0.1.0.0"
+#endif
 
 #define MyAppName "SpottyPlaylist"
 #define MyAppPublisher "SpottyPlaylist Contributors"
@@ -44,7 +47,7 @@ SolidCompression=yes
 WizardStyle=modern
 UninstallDisplayName={#MyAppName}
 UninstallDisplayIcon={app}\{#MyAppExeName}
-VersionInfoVersion={#MyAppVersion}
+VersionInfoVersion={#MyAppNumericVersion}
 VersionInfoProductName={#MyAppName}
 VersionInfoDescription={#MyAppName} Setup (Install / Update / Repair)
 CloseApplications=yes
@@ -96,20 +99,62 @@ begin
   Result := StrToIntDef(Trim(Part), 0);
 end;
 
+procedure SplitSemVer(const Raw: String; var Core, Pre: String);
+var
+  PlusPos, DashPos: Integer;
+begin
+  Core := Trim(Raw);
+  Pre := '';
+  PlusPos := Pos('+', Core);
+  if PlusPos > 0 then
+    Core := Copy(Core, 1, PlusPos - 1);
+  DashPos := Pos('-', Core);
+  if DashPos > 0 then
+  begin
+    Pre := Copy(Core, DashPos + 1, Length(Core) - DashPos);
+    Core := Copy(Core, 1, DashPos - 1);
+  end;
+end;
+
+function ExtractPreReleaseNum(const Pre: String): Integer;
+var
+  DotPos: Integer;
+begin
+  DotPos := Pos('.', Pre);
+  if DotPos > 0 then
+    Result := StrToIntDef(Copy(Pre, DotPos + 1, Length(Pre) - DotPos), -1)
+  else
+    Result := -1;
+end;
+
 function CompareSemVer(const A, B: String): Integer;
 var
-  RestA, RestB: String;
-  I, ValA, ValB: Integer;
+  CoreA, CoreB, PreA, PreB: String;
+  I, ValA, ValB, NumA, NumB: Integer;
 begin
   Result := 0;
-  RestA := Trim(A);
-  RestB := Trim(B);
+  SplitSemVer(A, CoreA, PreA);
+  SplitSemVer(B, CoreB, PreB);
   for I := 0 to 2 do
   begin
-    ValA := NextVersionPart(RestA);
-    ValB := NextVersionPart(RestB);
+    ValA := NextVersionPart(CoreA);
+    ValB := NextVersionPart(CoreB);
     if ValA < ValB then begin Result := -1; Exit; end;
     if ValA > ValB then begin Result := 1; Exit; end;
+  end;
+  if (PreA = '') and (PreB <> '') then begin Result := 1; Exit; end;
+  if (PreA <> '') and (PreB = '') then begin Result := -1; Exit; end;
+  if (PreA <> '') and (PreB <> '') then
+  begin
+    NumA := ExtractPreReleaseNum(PreA);
+    NumB := ExtractPreReleaseNum(PreB);
+    if (NumA >= 0) and (NumB >= 0) and (NumA <> NumB) then
+    begin
+      if NumA < NumB then Result := -1 else Result := 1;
+      Exit;
+    end;
+    if PreA < PreB then Result := -1
+    else if PreA > PreB then Result := 1;
   end;
 end;
 

@@ -184,11 +184,12 @@ impl BackgroundWorker {
         let mut twitch_login_cancel: Option<CancellationToken> = None;
         self.start_services_if_configured(&mut active).await;
 
-        // Non-blocking startup update check (uses built-in GitHub Releases URL if none set).
+        // Non-blocking startup update check (uses built-in GitHub Releases URL; honors Beta toggle).
         if let Ok(draft) =
             settings_repo::load_full_settings_draft(&self.pool, self.protector.as_ref()).await
         {
-            let url = updater::resolve_manifest_url(&draft.updater_manifest_url);
+            let url = draft.updater_manifest_url.trim().to_string();
+            let include_beta = draft.updater_include_beta;
             if draft.updater_check_on_startup {
                 let event_tx = self.event_tx.clone();
                 let status_tx = self.status_tx.clone();
@@ -196,7 +197,7 @@ impl BackgroundWorker {
                 tokio::spawn(async move {
                     tokio::select! {
                         _ = cancel.cancelled() => {}
-                        res = updater::check_for_update(&url, env!("CARGO_PKG_VERSION")) => {
+                        res = updater::check_for_update_with_channel(&url, env!("CARGO_PKG_VERSION"), include_beta) => {
                             if let Ok(Some(upd)) = &res {
                                 status_tx.send_modify(|s| s.available_update = Some(upd.clone()));
                             }
@@ -444,7 +445,7 @@ impl BackgroundWorker {
                                 let _ = event_tx.send(WorkerEvent::TwitchRewardsLoaded(res));
                             });
                         }
-                        UiCommand::CheckForUpdates { manifest_url_override } => {
+                        UiCommand::CheckForUpdates { manifest_url_override, include_beta } => {
                             let raw_url = if let Some(u) = manifest_url_override {
                                 u
                             } else {
@@ -458,11 +459,25 @@ impl BackgroundWorker {
                                 .flatten()
                                 .unwrap_or_default()
                             };
-                            let url = updater::resolve_manifest_url(&raw_url);
+                            let beta = match include_beta {
+                                Some(b) => b,
+                                None => settings_repo::get_bool(
+                                    &self.pool,
+                                    setting_keys::UPDATER_INCLUDE_BETA,
+                                    false,
+                                )
+                                .await
+                                .unwrap_or(false),
+                            };
                             let event_tx = self.event_tx.clone();
                             let status_tx = self.status_tx.clone();
                             tokio::spawn(async move {
-                                let res = updater::check_for_update(&url, env!("CARGO_PKG_VERSION")).await;
+                                let res = updater::check_for_update_with_channel(
+                                    &raw_url,
+                                    env!("CARGO_PKG_VERSION"),
+                                    beta,
+                                )
+                                .await;
                                 if let Ok(ref maybe_upd) = res {
                                     status_tx.send_modify(|s| s.available_update = maybe_upd.clone());
                                 }

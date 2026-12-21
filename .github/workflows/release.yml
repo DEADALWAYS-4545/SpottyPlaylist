@@ -1,0 +1,146 @@
+name: Build & Release SpottyPlaylist
+
+on:
+  # Every push to main automatically publishes a BETA pre-release.
+  # Users with "Include Beta / Pre-release updates" enabled receive it automatically.
+  push:
+    branches:
+      - main
+    # Pushing a version tag like `v0.1.1` publishes a STABLE release.
+    # Pushing a pre-release tag like `v0.2.0-beta.1` publishes a BETA pre-release.
+    tags:
+      - "v*.*.*"
+
+  # Optional manual trigger from the GitHub Actions tab.
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "Release channel"
+        required: true
+        default: "beta"
+        type: choice
+        options:
+          - beta
+          - stable
+
+permissions:
+  contents: write
+
+concurrency:
+  # Cancel superseded beta builds on rapid commits to main, never cancel a tagged stable release.
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Determine release version and channel
+        id: meta
+        shell: pwsh
+        run: |
+          $cargoToml = Get-Content -Path "Cargo.toml" -Raw
+          if ($cargoToml -notmatch '(?m)^version\s*=\s*"([^"]+)"') {
+              throw "Could not read [package].version from Cargo.toml"
+          }
+          $baseVersion = $Matches[1]
+          $ref = "${{ github.ref }}"
+
+          if ($ref.StartsWith("refs/tags/v")) {
+              $ver = $ref.Substring("refs/tags/v".Length)
+              $isPre = $ver.Contains("-")
+              $channel = if ($isPre) { "beta" } else { "stable" }
+          } elseif ("${{ github.event_name }}" -eq "workflow_dispatch" -and "${{ inputs.channel }}" -eq "stable") {
+              $ver = $baseVersion
+              $isPre = $false
+              $channel = "stable"
+          } else {
+              # Auto-bump patch + run_number for unique SemVer beta ordering:
+              # e.g. Cargo.toml 0.1.0 -> 0.1.1-beta.42, 0.1.1-beta.43, ... < 0.1.1
+              $core = ($baseVersion -split '[-+]')[0]
+              $parts = $core -split '\.'
+              $maj = [int]$parts[0]
+              $min = [int]$parts[1]
+              $pat = [int]$parts[2] + 1
+              $runNum = "${{ github.run_number }}"
+              $ver = "$maj.$min.$pat-beta.$runNum"
+              $isPre = $true
+              $channel = "beta"
+          }
+
+          $tag = "v$ver"
+          Write-Host "Version : $ver"
+          Write-Host "Tag     : $tag"
+          Write-Host "Channel : $channel"
+          Write-Host "PreRel  : $isPre"
+
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "version=$ver"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "tag=$tag"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "channel=$channel"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "prerelease=$($isPre.ToString().ToLowerInvariant())"
+
+      - name: Stamp Cargo.toml version for this build
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.meta.outputs.version }}"
+          $raw = Get-Content -Path "Cargo.toml" -Raw
+          $updated = [regex]::Replace($raw, '(?m)^version\s*=\s*"[^"]+"', "version = `"$ver`"", 1)
+          Set-Content -Path "Cargo.toml" -Value $updated -NoNewline
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup MSVC environment (link.exe + rc.exe)
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Install Inno Setup 6
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+
+      - name: Cache Cargo registry and target
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build release binary & Windows installer
+        shell: pwsh
+        run: |
+          .\scripts\build-installer.ps1 -VersionOverride "${{ steps.meta.outputs.version }}"
+          $ver = "${{ steps.meta.outputs.version }}"
+          $setup = "dist\SpottyPlaylist-Setup-$ver.exe"
+          $hash = (Get-FileHash -Path $setup -Algorithm SHA256).Hash.ToLowerInvariant()
+          Add-Content -Path $env:GITHUB_ENV -Value "INSTALLER_PATH=$setup"
+          Add-Content -Path $env:GITHUB_ENV -Value "INSTALLER_SHA256=$hash"
+
+      - name: Build release notes
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.meta.outputs.version }}"
+          $channel = "${{ steps.meta.outputs.channel }}"
+          $sha = "$env:INSTALLER_SHA256"
+          $commitMsg = (git log -1 --pretty=%B) -join "`n"
+          $notes = @"
+          ## SpottyPlaylist v$ver ($channel)
+
+          Automatic build from commit ``${{ github.sha }}``.
+
+          ### Latest Change
+          $commitMsg
+
+          ### Checksum
+          SHA256: $sha
+          "@
+          Set-Content -Path "release_notes.md" -Value $notes -Encoding UTF8
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: SpottyPlaylist ${{ steps.meta.outputs.tag }}${{ steps.meta.outputs.channel == 'beta' && ' (Beta)' || '' }}
+          body_path: release_notes.md
+          prerelease: ${{ steps.meta.outputs.prerelease }}
+          make_latest: ${{ steps.meta.outputs.channel == 'stable' && 'true' || 'false' }}
+          files: |
+            ${{ env.INSTALLER_PATH }}
+            ${{ env.INSTALLER_PATH }}.sha256

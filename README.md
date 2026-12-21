@@ -1,21 +1,48 @@
 # SpottyPlaylist
 
-A **pure-Rust native Windows desktop application** (`eframe` / `egui`, GPU-rendered, zero HTML, zero WebView2, zero OpenSSL) that turns Discord track links into curated, privacy-preserving Spotify playlists.
+A **pure-Rust native Windows desktop application** (`eframe` / `egui`, GPU-rendered, zero HTML, zero WebView2, zero OpenSSL) that turns **Discord** track links, **Twitch Channel Points**, and **Twitch chat commands** into curated, privacy-preserving **Spotify** playlists.
+
+---
+
+## Download (Windows 64-bit)
+
+**[Download Latest Installer (GitHub Releases)](https://github.com/DEADALWAYS-4545/SpottyPlaylist/releases/latest)**
+
+- **Direct `v0.1.0` installer link:** [`SpottyPlaylist-Setup-0.1.0.exe`](https://github.com/DEADALWAYS-4545/SpottyPlaylist/releases/download/v0.1.0/SpottyPlaylist-Setup-0.1.0.exe)
+- Supports **Install**, **Update** (keeps all data & logins), **Repair** (restores clean binaries & shortcuts), and **Uninstall** (asks before deleting local data).
+- No WebView2, OpenSSL, or extra runtimes required.
+
+Verify a downloaded installer in PowerShell:
+
+```powershell
+Get-FileHash -Algorithm SHA256 .\SpottyPlaylist-Setup-0.1.0.exe
+```
+
+### Automatic In-App Updates & Beta Channel
+SpottyPlaylist checks `https://github.com/DEADALWAYS-4545/SpottyPlaylist/releases` automatically on startup—no setup required. When a new version is published, an **Update Available** banner downloads, verifies SHA-256 checksums, and launches the installer cleanly.
+
+Want early features before stable releases? Enable **Include Beta / Pre-release updates** in **Settings → Updates**.
 
 ---
 
 ## Key Features
 
-- **100% In-App Configuration:** First-Run Setup Wizard and tabbed Settings UI—no `config.toml` or `.env` files to edit.
-- **Privacy & Anonymity:** Only the host Spotify account touches Spotify playlists. Member Discord user IDs remain strictly local in SQLite and are never sent to Spotify or included in public replies. Optional auto-delete removes the user's Discord message only *after* the reply/queue step succeeds.
-- **Silent Spotify Auth & 2026 `/items` API:** Direct `reqwest` (`rustls-tls`) REST integration using silent background `refresh_token` exchange (with atomic rotation persistence) and Spotify's updated `/v1/playlists/{playlist_id}/items` endpoint (batched up to 100 URIs).
-- **Allowlisted `spotify.link` Short-Link Resolver:** Optionally expands `spotify.link/...` URLs with strict host allowlisting, 4-second timeout, and a 3-hop redirect cap—never follows arbitrary external domains.
-- **Flexible Routing:** 1-to-1 channel-to-playlist, Broadcast/Mirror (one channel → multiple playlists), and Tag/Prefix routing (`!rock`, `!chill`) with fallback playlist.
-- **3-Tier Per-Playlist Duplicate Detection:** Exact `track_id`, `ISRC`, and normalized `title + primary artist` (with `STRICT` / `BALANCED` / `LENIENT` presets), checked against both local history and synced `playlist_items_cache`.
-- **Interactive Approval Queue:** Suspected duplicates can be approved or rejected from either the Windows app OR Discord buttons (restricted to `approver_user_ids`), guarded by an atomic SQL transition preventing double-adds.
+- **100% In-App Configuration:** First-Run Setup Wizard, dedicated platform tabs (**Spotify**, **Discord**, **Twitch**), collapsible AI-style sidebar with custom vector icons, debounced auto-save, and sticky bottom **Save & Apply Settings** bar—no `config.toml` or `.env` files to edit.
+- **Privacy & Anonymity:** Only the host Spotify account touches Spotify playlists. Member Discord/Twitch user IDs and display names are stored strictly locally in SQLite (never sent to Spotify). Optional auto-delete removes a user's Discord message only *after* the reply/queue step succeeds.
+- **Spotify 2026 `/items` API & Silent Auth:** Direct `reqwest` (`rustls-tls`) REST integration using silent background `refresh_token` exchange (with atomic rotation persistence) and Spotify's updated `/v1/playlists/{playlist_id}/items` endpoint (batched up to 100 URIs).
+- **Discord Mapping & Flexible Approvals:**
+  - 1-to-1 channel-to-playlist, Broadcast/Mirror (one channel → multiple playlists), and Tag/Prefix routing (`!rock`, `!chill`) with fallback playlist.
+  - Approve/reject duplicates from the Windows app OR Discord buttons—authorized by **Server Administrators**, **Role IDs**, **Usernames/Display Names**, or **User IDs**.
+  - Toggle **Approver-only Discord feedback** (ephemeral admin-only vs. public channel message showing who approved/rejected).
+- **Twitch One-Click Login & Multi-Rule Mapping:**
+  - Built-in **Sign in with Twitch** browser login (OAuth 2.0 PKCE loopback—no Client Secret, no tokens to copy).
+  - Separate **Broadcaster Account** (for Channel Points) and optional **Bot Account** (for `!sr` chat replies).
+  - **Auto-fetch Channel Points rewards** with cost & text-input check, **multiple reward rules**, and **multiple chat command rules**, each mapped to **one or more Spotify playlists**.
+- **3-Tier Per-Playlist Duplicate Detection:** Exact `track_id`, `ISRC`, and normalized `title + primary artist` (`STRICT` / `BALANCED` / `LENIENT`), checked against both local history and synced `playlist_items_cache`.
 - **Downtime Catch-Up:** Per-channel `GetMessages::after` watermark tracking with `START_FROM_NOW` default bootstrap and `BACKFILL_LAST_N` option.
-- **Windows DPAPI Secret Encryption:** Protects stored bot tokens, client secrets, and refresh tokens at rest using Windows DPAPI (`dpapi:v1:`), with a Settings toggle to migrate back to plaintext if moving the database between machines.
-- **Accessibility & System Tray:** AccessKit labels, keyboard navigation (`Tab`, `Ctrl+1..4`, `J`/`K`/`A`/`R`), WCAG AAA High-Contrast theme toggle, `100%`–`175%` UI zoom, and minimize-to-tray background operation.
+- **Allowlisted `spotify.link` Short-Link Resolver:** Strict host allowlisting, 4s timeout, and 3-hop redirect cap.
+- **Windows DPAPI Secret Encryption:** Protects stored tokens/secrets at rest using Windows DPAPI (`dpapi:v1:`), with a Settings toggle to migrate back to plaintext when moving databases across PCs.
+- **Accessibility & System Tray:** AccessKit labels, keyboard shortcuts (`Tab`, `Ctrl+1..4`, `J`/`K`/`A`/`R`), Dark/Light/High-Contrast themes, `100%`–`175%` UI zoom (**Settings → Appearance & Tray**), single-instance guard, and minimize-to-tray background mode.
 
 ---
 
@@ -23,74 +50,41 @@ A **pure-Rust native Windows desktop application** (`eframe` / `egui`, GPU-rende
 
 ### Prerequisites
 - Rust toolchain via [rustup](https://rustup.rs/)
-- Visual Studio Build Tools with **Desktop development with C++** (`link.exe`)
-
-*(No OpenSSL, Node.js, or WebView2 runtime required.)*
+- Visual Studio Build Tools with **Desktop development with C++** (`link.exe`, `rc.exe`)
+- Optional for installer packaging: [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`winget install JRSoftware.InnoSetup`)
 
 ### Commands
 
 ```powershell
-# Verify compilation, lints, tests, and rustls-only TLS dependency graph
 cargo check --all-targets
 cargo clippy --all-targets -- -D warnings
 cargo test
 cargo tree -i openssl-sys
 cargo tree -i native-tls
 
-# Build the standalone Windows release executable
+# Standalone release binary (no console window)
 cargo build --release
-```
 
-### Release Binary Location
-```text
-target\release\SpottyPlaylist.exe
-```
-
-Release builds use `#![windows_subsystem = "windows"]` so launching the `.exe` opens the GUI directly with **no stray console window**. You can copy `SpottyPlaylist.exe` anywhere on Windows (no extra DLLs, config files, or installers needed).
-
-### Building the Windows Installer (Inno Setup 6)
-
-Prerequisites: [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`winget install JRSoftware.InnoSetup`).
-
-```powershell
-# Builds release binary, compiles installer, and writes SHA-256 checksum
+# Build installer + SHA-256 checksum into dist\
 .\scripts\build-installer.ps1
-
-# Or reuse an already-built target\release\SpottyPlaylist.exe
-.\scripts\build-installer.ps1 -SkipBuild
 ```
 
-Output:
-- `dist\SpottyPlaylist-Setup-<version>.exe` (64-bit Windows installer, default `{autopf}\SpottyPlaylist`, Start Menu shortcut + optional Desktop shortcut, detects running `SpottyPlaylist.exe` via `AppMutex=Local\SpottyPlaylist_SingleInstance`).
+Outputs:
+- `target\release\SpottyPlaylist.exe` — standalone portable executable with embedded icon
+- `dist\SpottyPlaylist-Setup-<version>.exe` — 64-bit Windows installer (Install / Update / Repair / Uninstall)
 - `dist\SpottyPlaylist-Setup-<version>.exe.sha256`
-
-To verify a shared installer download on Windows:
-
-```powershell
-Get-FileHash -Algorithm SHA256 .\SpottyPlaylist-Setup-<version>.exe
-```
-
-Uninstalling from **Apps & Features** preserves `%LOCALAPPDATA%\CommunityPlaylistManager\` by default (only deletes local history/settings/tokens if you explicitly confirm in the interactive prompt).
 
 ---
 
 ## Data Directory & Portability
 
-All local state is stored in:
+All local state stays strictly on your computer:
 
 ```text
 %LOCALAPPDATA%\CommunityPlaylistManager\playlist_history.db
 ```
 
-- Use **Settings → Backup & Data → Open Data Folder** to inspect the database directly in File Explorer.
-- Export song history anytime via **History Log → Export CSV / Export JSON**.
-- Export or import configuration backups via **Settings → Backup & Data → Export / Import Backup JSON** (secrets are excluded by default unless opted in).
-- Before moving `playlist_history.db` to another PC or Windows user account, uncheck **Encrypt stored tokens with Windows DPAPI** in **Settings → Backup & Data** and click **Save Settings** to migrate secrets to plaintext automatically.
-
----
-
-## First-Run Checklist
-
-1. **Spotify Credentials:** Developer App Client ID, Client Secret, and a pre-authorized `refresh_token` granting `playlist-read-private`, `playlist-read-collaborative`, `playlist-modify-public`, and `playlist-modify-private`.
-2. **Discord Bot:** Enable the privileged **`MESSAGE_CONTENT`** intent in the Discord Developer Portal, invite your bot with `View Channel`, `Read Message History`, `Send Messages`, and `Embed Links` (plus `Manage Messages` only if enabling Auto-Delete).
-3. Launch `SpottyPlaylist.exe` — the 4-step **First-Run Setup Wizard** handles everything inside the app.
+- Open it quickly via **Settings → Security & Data → Open Data Folder**.
+- Export history anytime via **History Log → Export CSV / Export JSON** (includes local submitter & approver names).
+- Export or import configuration backups via **Settings → Security & Data → Export / Import Backup JSON** (secrets excluded by default unless opted in).
+- Before moving `playlist_history.db` to another PC or Windows user account, turn off **Encrypt stored tokens with Windows DPAPI** in **Settings → Security & Data** and click **Save & Apply Settings**.

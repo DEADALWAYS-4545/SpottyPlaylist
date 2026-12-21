@@ -140,6 +140,7 @@ pub struct FullSettingsDraft {
     // Updater settings
     pub updater_manifest_url: String,
     pub updater_check_on_startup: bool,
+    pub updater_include_beta: bool,
     pub dedup_sensitivity: SensitivityPreset,
     pub dedup_check_live_cache: bool,
     pub dedup_fuzzy_threshold: f64,
@@ -208,6 +209,7 @@ impl Default for FullSettingsDraft {
             twitch_reply_in_chat: true,
             updater_manifest_url: String::new(),
             updater_check_on_startup: true,
+            updater_include_beta: false,
             dedup_sensitivity: SensitivityPreset::Balanced,
             dedup_check_live_cache: true,
             dedup_fuzzy_threshold: 0.92,
@@ -281,6 +283,7 @@ pub enum UiCommand {
     FetchTwitchRewards,
     CheckForUpdates {
         manifest_url_override: Option<String>,
+        include_beta: Option<bool>,
     },
     DownloadAndInstallUpdate {
         update: AvailableUpdate,

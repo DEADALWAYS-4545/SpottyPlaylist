@@ -15,8 +15,9 @@ use spotty_playlist::types::{
     TwitchRolePolicy,
 };
 use spotty_playlist::updater::{
-    is_newer_version, parse_update_manifest, resolve_manifest_url, verify_sha256,
-    DEFAULT_UPDATER_MANIFEST_URL,
+    is_newer_version, parse_github_releases_list, parse_update_manifest,
+    resolve_manifest_url, resolve_manifest_url_for_channel, verify_sha256,
+    DEFAULT_UPDATER_MANIFEST_URL, DEFAULT_UPDATER_RELEASES_LIST_URL,
 };
 
 #[test]
@@ -91,7 +92,19 @@ fn twitch_eventsub_parsing_and_reward_filter() {
 #[test]
 fn updater_semver_manifests_and_sha256_verification() {
     assert!(is_newer_version("0.1.0", "0.2.0"));
+    assert!(is_newer_version("0.1.0", "0.2.0-beta.1"));
+    assert!(is_newer_version("0.2.0-beta.1", "0.2.0-beta.2"));
+    assert!(is_newer_version("0.2.0-beta.2", "0.2.0"));
+    assert!(!is_newer_version("0.2.0", "0.2.0-beta.1"));
     assert_eq!(resolve_manifest_url(""), DEFAULT_UPDATER_MANIFEST_URL);
+    assert_eq!(
+        resolve_manifest_url_for_channel("", false),
+        DEFAULT_UPDATER_MANIFEST_URL
+    );
+    assert_eq!(
+        resolve_manifest_url_for_channel("", true),
+        DEFAULT_UPDATER_RELEASES_LIST_URL
+    );
     assert_eq!(
         resolve_manifest_url("  https://custom.example/update.json "),
         "https://custom.example/update.json"
@@ -130,6 +143,38 @@ fn updater_semver_manifests_and_sha256_verification() {
     assert_eq!(u2.version, "0.4.0");
     assert!(u2.download_url.ends_with("SpottyPlaylist-Setup-0.4.0.exe"));
     assert_eq!(u2.sha256.as_deref(), Some(digest.as_str()));
+
+    let releases_list = r#"[
+        {
+            "tag_name": "v0.3.0-draft",
+            "draft": true,
+            "prerelease": true,
+            "body": "Draft",
+            "assets": [{ "name": "SpottyPlaylist-Setup-0.3.0.exe", "browser_download_url": "https://github.com/o/r/draft.exe" }]
+        },
+        {
+            "tag_name": "v0.2.0-beta.1",
+            "draft": false,
+            "prerelease": true,
+            "body": "Beta build",
+            "assets": [{ "name": "SpottyPlaylist-Setup-0.2.0-beta.1.exe", "browser_download_url": "https://github.com/o/r/beta.exe" }]
+        },
+        {
+            "tag_name": "v0.1.5",
+            "draft": false,
+            "prerelease": false,
+            "body": "Stable build",
+            "assets": [{ "name": "SpottyPlaylist-Setup-0.1.5.exe", "browser_download_url": "https://github.com/o/r/stable.exe" }]
+        }
+    ]"#;
+    let stable_only = parse_github_releases_list(releases_list, false)
+        .unwrap()
+        .expect("stable release");
+    assert_eq!(stable_only.version, "0.1.5");
+    let with_beta = parse_github_releases_list(releases_list, true)
+        .unwrap()
+        .expect("beta release");
+    assert_eq!(with_beta.version, "0.2.0-beta.1");
 }
 
 #[tokio::test]

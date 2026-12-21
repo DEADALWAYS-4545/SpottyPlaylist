@@ -1,3 +1,4 @@
+use std::cmp::Ordering;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -10,11 +11,29 @@ use crate::types::AvailableUpdate;
 const CHECK_TIMEOUT_SECS: u64 = 12;
 const DOWNLOAD_TIMEOUT_SECS: u64 = 120;
 
-/// Built-in GitHub Releases API endpoint for automatic SpottyPlaylist updates.
+/// Built-in GitHub Releases API endpoint for stable releases.
 pub const DEFAULT_UPDATER_MANIFEST_URL: &str =
     "https://api.github.com/repos/DEADALWAYS-4545/SpottyPlaylist/releases/latest";
 
-/// Return the custom update manifest URL if supplied, otherwise the built-in GitHub repo URL.
+/// Built-in GitHub Releases API list endpoint (used when Beta / Pre-release updates are enabled).
+pub const DEFAULT_UPDATER_RELEASES_LIST_URL: &str =
+    "https://api.github.com/repos/DEADALWAYS-4545/SpottyPlaylist/releases?per_page=20";
+
+/// Release notes displayed in **Settings → Updates** for the current version (`v0.1.0`).
+pub const CURRENT_RELEASE_NOTES: &str = "\
+• Pure-Rust native Windows app (zero HTML, zero WebView2, zero OpenSSL)\n\
+• Spotify 2026 /items API with silent token refresh & rotation\n\
+• Discord multi-channel routing (1:1, Broadcast, Tag prefixes) & downtime catch-up\n\
+• Discord approval permissions: User IDs, Roles, Server Admins, and Usernames\n\
+• Optional approver-only vs. public Discord button feedback toggle\n\
+• Twitch one-click browser login (PKCE) with separate Broadcaster & Bot accounts\n\
+• Twitch Channel Points auto-fetch + multi-reward & multi-command playlist rules\n\
+• 3-tier per-playlist duplicate detection with local SQLite history & CSV/JSON export\n\
+• Local submitter & approver name logging (never sent to Spotify)\n\
+• Windows DPAPI token encryption, single-instance guard & system tray background mode\n\
+• Built-in GitHub Releases auto-updater with optional Beta / Pre-release channel";
+
+/// Return the custom update manifest URL if supplied, otherwise the built-in GitHub endpoint.
 pub fn resolve_manifest_url(custom: &str) -> String {
     let trimmed = custom.trim();
     if trimmed.is_empty() {
@@ -24,26 +43,92 @@ pub fn resolve_manifest_url(custom: &str) -> String {
     }
 }
 
-/// Compare two version strings (`major.minor.patch`, optional leading `v`/`V`).
+/// Resolve the active update URL for either Stable or Beta channel.
+pub fn resolve_manifest_url_for_channel(custom: &str, include_beta: bool) -> String {
+    let trimmed = custom.trim();
+    if !trimmed.is_empty() {
+        return trimmed.to_string();
+    }
+    if include_beta {
+        DEFAULT_UPDATER_RELEASES_LIST_URL.to_string()
+    } else {
+        DEFAULT_UPDATER_MANIFEST_URL.to_string()
+    }
+}
+
+/// Compare two version strings (`major.minor.patch[-prerelease]`, optional leading `v`/`V`).
 /// Returns `true` if `candidate` is strictly newer than `current`.
 pub fn is_newer_version(current: &str, candidate: &str) -> bool {
     match (parse_semver(current), parse_semver(candidate)) {
-        (Some(cur), Some(cand)) => cand > cur,
+        (Some(cur), Some(cand)) => compare_semver(&cand, &cur) == Ordering::Greater,
         _ => false,
     }
 }
 
-fn parse_semver(raw: &str) -> Option<(u64, u64, u64)> {
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct SemVer {
+    major: u64,
+    minor: u64,
+    patch: u64,
+    pre: Option<String>,
+}
+
+fn parse_semver(raw: &str) -> Option<SemVer> {
     let trimmed = raw.trim().trim_start_matches(['v', 'V']);
-    let core = trimmed.split(['-', '+']).next()?;
+    let without_build = trimmed.split('+').next()?;
+    let (core, pre) = match without_build.split_once('-') {
+        Some((c, p)) => (c, Some(p.trim().to_ascii_lowercase()).filter(|s| !s.is_empty())),
+        None => (without_build, None),
+    };
     let mut parts = core.split('.');
     let major = parts.next()?.parse::<u64>().ok()?;
     let minor = parts.next().unwrap_or("0").parse::<u64>().ok()?;
     let patch = parts.next().unwrap_or("0").parse::<u64>().ok()?;
-    Some((major, minor, patch))
+    Some(SemVer {
+        major,
+        minor,
+        patch,
+        pre,
+    })
 }
 
-/// Parse either a simple SpottyPlaylist JSON manifest OR a GitHub Releases API response.
+fn compare_semver(a: &SemVer, b: &SemVer) -> Ordering {
+    let core = (a.major, a.minor, a.patch).cmp(&(b.major, b.minor, b.patch));
+    if core != Ordering::Equal {
+        return core;
+    }
+    match (&a.pre, &b.pre) {
+        (None, None) => Ordering::Equal,
+        (None, Some(_)) => Ordering::Greater, // 1.0.0 > 1.0.0-beta.1
+        (Some(_), None) => Ordering::Less,    // 1.0.0-beta.1 < 1.0.0
+        (Some(pa), Some(pb)) => compare_prerelease(pa, pb),
+    }
+}
+
+fn compare_prerelease(a: &str, b: &str) -> Ordering {
+    let mut ia = a.split('.');
+    let mut ib = b.split('.');
+    loop {
+        match (ia.next(), ib.next()) {
+            (None, None) => return Ordering::Equal,
+            (None, Some(_)) => return Ordering::Less,
+            (Some(_), None) => return Ordering::Greater,
+            (Some(sa), Some(sb)) => {
+                let ord = match (sa.parse::<u64>(), sb.parse::<u64>()) {
+                    (Ok(na), Ok(nb)) => na.cmp(&nb),
+                    (Ok(_), Err(_)) => Ordering::Less,
+                    (Err(_), Ok(_)) => Ordering::Greater,
+                    (Err(_), Err(_)) => sa.cmp(sb),
+                };
+                if ord != Ordering::Equal {
+                    return ord;
+                }
+            }
+        }
+    }
+}
+
+/// Parse either a simple SpottyPlaylist JSON manifest OR a single GitHub Release API response.
 pub fn parse_update_manifest(json: &str) -> Result<AvailableUpdate, String> {
     let value: serde_json::Value =
         serde_json::from_str(json).map_err(|e| format!("Invalid update manifest JSON: {e}"))?;
@@ -68,41 +153,73 @@ pub fn parse_update_manifest(json: &str) -> Result<AvailableUpdate, String> {
         });
     }
 
-    // Format 2: GitHub Releases API JSON (`tag_name`, `body`, `assets[]`)
+    // Format 2: Single GitHub Release API JSON (`tag_name`, `body`, `assets[]`)
     if value.get("tag_name").is_some() {
         let gh: GitHubRelease = serde_json::from_value(value)
             .map_err(|e| format!("Invalid GitHub release JSON: {e}"))?;
-        let version = gh.tag_name.trim().trim_start_matches(['v', 'V']).to_string();
-        let asset = gh
-            .assets
-            .iter()
-            .find(|a| {
-                let name = a.name.to_ascii_lowercase();
-                name.contains("setup") && name.ends_with(".exe")
-            })
-            .or_else(|| {
-                gh.assets
-                    .iter()
-                    .find(|a| a.name.to_ascii_lowercase().ends_with(".exe"))
-            })
-            .ok_or_else(|| "GitHub release contains no Windows .exe installer asset".to_string())?;
-
-        // Support optional SHA-256 hint inside release notes (`SHA256: <64-hex>`).
-        let sha256 = gh
-            .body
-            .as_deref()
-            .and_then(extract_sha256_from_notes);
-
-        return Ok(AvailableUpdate {
-            version,
-            notes: gh.body.unwrap_or_default(),
-            download_url: asset.browser_download_url.clone(),
-            sha256,
-            published_at: gh.published_at,
-        });
+        return release_to_update(gh);
     }
 
     Err("Unrecognized update manifest format (expected custom JSON or GitHub Releases API)".to_string())
+}
+
+/// Parse a GitHub Releases API array (`.../releases`), honoring `include_beta`.
+/// Always skips drafts; skips pre-releases unless `include_beta == true`.
+/// Returns the highest-version valid release (with a `.exe` asset), if any.
+pub fn parse_github_releases_list(
+    json: &str,
+    include_beta: bool,
+) -> Result<Option<AvailableUpdate>, String> {
+    let releases: Vec<GitHubRelease> =
+        serde_json::from_str(json).map_err(|e| format!("Invalid GitHub releases list: {e}"))?;
+
+    let mut best: Option<AvailableUpdate> = None;
+    for rel in releases {
+        if rel.draft {
+            continue;
+        }
+        if rel.prerelease && !include_beta {
+            continue;
+        }
+        let Ok(candidate) = release_to_update(rel) else {
+            continue;
+        };
+        let replace = match &best {
+            None => true,
+            Some(prev) => is_newer_version(&prev.version, &candidate.version),
+        };
+        if replace {
+            best = Some(candidate);
+        }
+    }
+    Ok(best)
+}
+
+fn release_to_update(gh: GitHubRelease) -> Result<AvailableUpdate, String> {
+    let version = gh.tag_name.trim().trim_start_matches(['v', 'V']).to_string();
+    let asset = gh
+        .assets
+        .iter()
+        .find(|a| {
+            let name = a.name.to_ascii_lowercase();
+            name.contains("setup") && name.ends_with(".exe")
+        })
+        .or_else(|| {
+            gh.assets
+                .iter()
+                .find(|a| a.name.to_ascii_lowercase().ends_with(".exe"))
+        })
+        .ok_or_else(|| "GitHub release contains no Windows .exe installer asset".to_string())?;
+
+    let sha256 = gh.body.as_deref().and_then(extract_sha256_from_notes);
+
+    Ok(AvailableUpdate {
+        version,
+        notes: gh.body.unwrap_or_default(),
+        download_url: asset.browser_download_url.clone(),
+        sha256,
+        published_at: gh.published_at,
+    })
 }
 
 fn extract_sha256_from_notes(notes: &str) -> Option<String> {
@@ -145,11 +262,17 @@ pub async fn check_for_update(
     manifest_url: &str,
     current_version: &str,
 ) -> Result<Option<AvailableUpdate>, String> {
-    let trimmed = manifest_url.trim();
-    if trimmed.is_empty() {
-        return Err("Update manifest URL is not configured".to_string());
-    }
-    if !trimmed.starts_with("https://") {
+    check_for_update_with_channel(manifest_url, current_version, false).await
+}
+
+/// Check for updates supporting both Stable (`releases/latest`) and Beta (`releases` array).
+pub async fn check_for_update_with_channel(
+    manifest_url_override: &str,
+    current_version: &str,
+    include_beta: bool,
+) -> Result<Option<AvailableUpdate>, String> {
+    let url = resolve_manifest_url_for_channel(manifest_url_override, include_beta);
+    if !url.starts_with("https://") {
         return Err("Update manifest URL must use https://".to_string());
     }
 
@@ -160,13 +283,16 @@ pub async fn check_for_update(
         .map_err(|e| format!("Failed to build update HTTP client: {e}"))?;
 
     let resp = client
-        .get(trimmed)
+        .get(&url)
         .header("Accept", "application/json")
         .send()
         .await
         .map_err(|e| format!("Update check request failed: {e}"))?;
 
     if !resp.status().is_success() {
+        if resp.status() == reqwest::StatusCode::NOT_FOUND {
+            return Err("No published release found on GitHub yet.".to_string());
+        }
         return Err(format!("Update server returned HTTP {}", resp.status()));
     }
 
@@ -174,12 +300,17 @@ pub async fn check_for_update(
         .text()
         .await
         .map_err(|e| format!("Failed to read update manifest: {e}"))?;
-    let update = parse_update_manifest(&body)?;
 
-    if is_newer_version(current_version, &update.version) {
-        Ok(Some(update))
+    let trimmed = body.trim_start();
+    let candidate = if trimmed.starts_with('[') {
+        parse_github_releases_list(&body, include_beta)?
     } else {
-        Ok(None)
+        Some(parse_update_manifest(&body)?)
+    };
+
+    match candidate {
+        Some(update) if is_newer_version(current_version, &update.version) => Ok(Some(update)),
+        _ => Ok(None),
     }
 }
 
@@ -259,6 +390,10 @@ struct CustomManifest {
 #[derive(Deserialize)]
 struct GitHubRelease {
     tag_name: String,
+    #[serde(default)]
+    draft: bool,
+    #[serde(default)]
+    prerelease: bool,
     #[serde(default)]
     body: Option<String>,
     #[serde(default)]

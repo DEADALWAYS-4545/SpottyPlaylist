@@ -14,7 +14,8 @@
 #>
 [CmdletBinding()]
 param(
-    [switch]$SkipBuild
+    [switch]$SkipBuild,
+    [string]$VersionOverride = ""
 )
 
 Set-StrictMode -Version Latest
@@ -23,13 +24,28 @@ $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 Push-Location $RepoRoot
 try {
-    # 1. Extract version from Cargo.toml
-    $cargoToml = Get-Content -Path "Cargo.toml" -Raw
-    if ($cargoToml -notmatch '(?m)^version\s*=\s*"([^"]+)"') {
-        throw "Could not determine [package].version from Cargo.toml"
+    # 1. Extract version from Cargo.toml (or use -VersionOverride for CI beta tags)
+    if ($VersionOverride -ne "") {
+        $Version = $VersionOverride.Trim().TrimStart('v', 'V')
+    } else {
+        $cargoToml = Get-Content -Path "Cargo.toml" -Raw
+        if ($cargoToml -notmatch '(?m)^version\s*=\s*"([^"]+)"') {
+            throw "Could not determine [package].version from Cargo.toml"
+        }
+        $Version = $Matches[1]
     }
-    $Version = $Matches[1]
-    Write-Host "==> SpottyPlaylist version: $Version" -ForegroundColor Cyan
+    # Windows PE VersionInfoVersion requires numeric A.B.C.D (strip any -beta.N suffix).
+    $coreVersion = ($Version -split '[-+]')[0]
+    $coreParts = $coreVersion -split '\.'
+    $vMaj = if ($coreParts.Length -ge 1) { [int]$coreParts[0] } else { 0 }
+    $vMin = if ($coreParts.Length -ge 2) { [int]$coreParts[1] } else { 0 }
+    $vPat = if ($coreParts.Length -ge 3) { [int]$coreParts[2] } else { 0 }
+    $vBld = 0
+    if ($Version -match '-beta\.(\d+)') {
+        $vBld = [int]$Matches[1]
+    }
+    $NumericVersion = "$vMaj.$vMin.$vPat.$vBld"
+    Write-Host "==> SpottyPlaylist version: $Version (PE: $NumericVersion)" -ForegroundColor Cyan
 
     # 2. Build standalone release binary
     if (-not $SkipBuild) {
@@ -77,7 +93,7 @@ try {
 
     $IssPath = Join-Path $RepoRoot "installer\SpottyPlaylist.iss"
     Write-Host "==> Compiling installer..." -ForegroundColor Cyan
-    & $IsccPath "/DMyAppVersion=$Version" $IssPath
+    & $IsccPath "/DMyAppVersion=$Version" "/DMyAppNumericVersion=$NumericVersion" $IssPath
     if ($LASTEXITCODE -ne 0) {
         throw "ISCC failed with exit code $LASTEXITCODE"
     }

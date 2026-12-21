@@ -499,6 +499,7 @@ pub async fn load_full_settings_draft(
             .unwrap_or_default(),
         updater_check_on_startup: get_bool(pool, setting_keys::UPDATER_CHECK_ON_STARTUP, true)
             .await?,
+        updater_include_beta: get_bool(pool, setting_keys::UPDATER_INCLUDE_BETA, false).await?,
         dedup_sensitivity: rt.dedup_sensitivity,
         dedup_check_live_cache: rt.check_live_playlist_cache,
         dedup_fuzzy_threshold: rt.fuzzy_threshold,
@@ -848,6 +849,12 @@ pub async fn save_full_settings_draft(
         pool,
         setting_keys::UPDATER_CHECK_ON_STARTUP,
         draft.updater_check_on_startup,
+    )
+    .await?;
+    set_bool(
+        pool,
+        setting_keys::UPDATER_INCLUDE_BETA,
+        draft.updater_include_beta,
     )
     .await?;
     set_plain(

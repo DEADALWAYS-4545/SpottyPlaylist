@@ -325,6 +325,7 @@ pub mod setting_keys {
     // In-app update notification & installer
     pub const UPDATER_MANIFEST_URL: &str = "updater.manifest_url";
     pub const UPDATER_CHECK_ON_STARTUP: &str = "updater.check_on_startup";
+    pub const UPDATER_INCLUDE_BETA: &str = "updater.include_beta";
     pub const DEDUP_SENSITIVITY: &str = "dedup.sensitivity";
     pub const DEDUP_CHECK_LIVE_CACHE: &str = "dedup.check_live_playlist_cache";
     pub const DEDUP_FUZZY_THRESHOLD: &str = "dedup.title_artist_fuzzy_threshold";

@@ -714,21 +714,44 @@ impl CommunityPlaylistApp {
                     };
 
                     if collapsed {
-                        // Compact vertical status dots with hover tooltips in mini icon rail
-                        compact_card_frame(palette)
-                            .inner_margin(Margin::symmetric(0, 8))
-                            .show(ui, |ui| {
-                                ui.set_min_width(ui.available_width());
-                                ui.vertical_centered(|ui| {
-                                    mini_status_dot(ui, &format!("Discord: {d_text}"), d_col);
-                                    ui.add_space(6.0_f32);
-                                    mini_status_dot(ui, &format!("Spotify: {s_text}"), s_col);
-                                    if show_twitch {
-                                        ui.add_space(6.0_f32);
-                                        mini_status_dot(ui, &format!("Twitch: {t_text}"), t_col);
-                                    }
-                                });
-                            });
+                        // Compact shrink-wrapped status dot pill pinned cleanly above Settings.
+                        let dot_count = if show_twitch { 3.0_f32 } else { 2.0_f32 };
+                        let inner_h = dot_count * 10.0_f32 + (dot_count - 1.0_f32) * 8.0_f32;
+                        let card_h = inner_h + 18.0_f32;
+                        ui.allocate_ui_with_layout(
+                            egui::vec2(ui.available_width(), card_h),
+                            Layout::top_down(egui::Align::Center),
+                            |ui| {
+                                compact_card_frame(palette)
+                                    .inner_margin(Margin::symmetric(0, 9))
+                                    .show(ui, |ui| {
+                                        ui.set_min_width(ui.available_width());
+                                        ui.with_layout(
+                                            Layout::top_down(egui::Align::Center),
+                                            |ui| {
+                                                ui.spacing_mut().item_spacing.y = 8.0_f32;
+                                                mini_status_dot(
+                                                    ui,
+                                                    &format!("Discord: {d_text}"),
+                                                    d_col,
+                                                );
+                                                mini_status_dot(
+                                                    ui,
+                                                    &format!("Spotify: {s_text}"),
+                                                    s_col,
+                                                );
+                                                if show_twitch {
+                                                    mini_status_dot(
+                                                        ui,
+                                                        &format!("Twitch: {t_text}"),
+                                                        t_col,
+                                                    );
+                                                }
+                                            },
+                                        );
+                                    });
+                            },
+                        );
                     } else {
                         compact_card_frame(palette).show(ui, |ui| {
                             ui.set_min_width(ui.available_width());
