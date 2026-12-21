@@ -634,7 +634,7 @@ impl CommunityPlaylistApp {
                 if nav_item(
                     ui,
                     NavIcon::Discord,
-                    "DM",
+                    "Discord Mapping",
                     None,
                     self.state.active_view == AppView::RoutingRules,
                     collapsed,
@@ -798,7 +798,7 @@ impl CommunityPlaylistApp {
                 ),
             ),
             AppView::RoutingRules => (
-                "DM".to_string(),
+                "Discord Mapping".to_string(),
                 "Connect Discord channels to Spotify playlists (1:1, Broadcast, or Tag prefix)"
                     .to_string(),
             ),
