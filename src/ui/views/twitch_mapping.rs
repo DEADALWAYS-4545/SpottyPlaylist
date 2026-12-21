@@ -22,7 +22,8 @@ pub fn show(
     let bot_connected = !state.settings.twitch_bot_refresh_token.trim().is_empty()
         && !state.settings.twitch_bot_login.trim().is_empty();
 
-    let scroll_h = (ui.available_height() - 62.0_f32).max(160.0_f32);
+    let container_rect = ui.available_rect_before_wrap();
+    let scroll_h = container_rect.height().max(160.0_f32);
     egui::ScrollArea::vertical()
         .max_height(scroll_h)
         .show(ui, |ui| {
@@ -551,67 +552,84 @@ pub fn show(
                     }
                 }
             });
+            // Extra scroll room so the last card clears the floating bottom-right save pill.
+            ui.add_space(56.0_f32);
         });
 
-    render_sticky_save_bar(ui, state, palette, send);
+    render_sticky_save_bar(ui, container_rect, state, palette, send);
 }
 
-/// Shared sticky bottom Save bar used on both Settings and Twitch Mapping.
+/// Compact floating bottom-right Save pill used on both Settings and Twitch Mapping.
 pub fn render_sticky_save_bar(
     ui: &mut Ui,
+    container_rect: egui::Rect,
     state: &mut UiState,
     palette: &AppPalette,
     send: &dyn Fn(UiCommand),
 ) {
-    ui.add_space(8.0_f32);
-    ui.painter().hline(
-        ui.available_rect_before_wrap().x_range(),
-        ui.cursor().top(),
-        Stroke::new(1.0_f32, palette.border),
+    let pill_pos = egui::pos2(
+        container_rect.right() - 18.0_f32,
+        container_rect.bottom() - 10.0_f32,
     );
-    ui.add_space(10.0_f32);
-    ui.horizontal(|ui| {
-        if state.auto_save_in_flight {
-            muted_caption(ui, "Auto-saving...", palette);
-        } else if state.settings_dirty {
-            pill_badge(
-                ui,
-                "●",
-                "Unsaved changes (auto-saves shortly)",
-                palette.warning,
-                palette.warning_soft,
-                palette.warning,
-            );
-        } else if let Some(ref msg) = state.last_auto_save_msg {
-            pill_badge(
-                ui,
-                "✓",
-                msg,
-                palette.success,
-                palette.success_soft,
-                palette.success,
-            );
-        } else {
-            muted_caption(ui, "All changes saved.", palette);
-        }
+    egui::Area::new(egui::Id::new("floating_save_pill"))
+        .order(egui::Order::Foreground)
+        .pivot(egui::Align2::RIGHT_BOTTOM)
+        .fixed_pos(pill_pos)
+        .show(ui.ctx(), |ui| {
+            egui::Frame::new()
+                .fill(palette.surface_elevated)
+                .stroke(Stroke::new(1.0_f32, palette.border))
+                .corner_radius(egui::CornerRadius::same(99))
+                .shadow(egui::epaint::Shadow {
+                    offset: [0, 4],
+                    blur: 14,
+                    spread: 0,
+                    color: egui::Color32::from_black_alpha(90),
+                })
+                .inner_margin(Margin::symmetric(8, 6))
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 8.0_f32;
+                        if state.auto_save_in_flight {
+                            ui.add_space(4.0_f32);
+                            muted_caption(ui, "Saving...", palette);
+                        } else if state.settings_dirty {
+                            pill_badge(
+                                ui,
+                                "●",
+                                "Unsaved",
+                                palette.warning,
+                                palette.warning_soft,
+                                palette.warning,
+                            );
+                        } else if state.last_auto_save_msg.is_some() {
+                            pill_badge(
+                                ui,
+                                "●",
+                                "Saved",
+                                palette.success,
+                                palette.success_soft,
+                                palette.success,
+                            );
+                        }
 
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if primary_button(
-                ui,
-                "✓ Save & Apply Settings",
-                "Save immediately to SQLite and reload Discord/Spotify/Twitch services",
-                palette,
-            )
-            .clicked()
-            {
-                state.settings_dirty = false;
-                state.settings_dirty_since = None;
-                state.auto_save_in_flight = false;
-                send(UiCommand::SaveSettings {
-                    draft: state.settings.clone(),
-                    reload_services: true,
+                        if primary_button(
+                            ui,
+                            "Save & Apply Settings",
+                            "Save immediately to SQLite and reload Discord/Spotify/Twitch services",
+                            palette,
+                        )
+                        .clicked()
+                        {
+                            state.settings_dirty = false;
+                            state.settings_dirty_since = None;
+                            state.auto_save_in_flight = false;
+                            send(UiCommand::SaveSettings {
+                                draft: state.settings.clone(),
+                                reload_services: true,
+                            });
+                        }
+                    });
                 });
-            }
         });
-    });
 }

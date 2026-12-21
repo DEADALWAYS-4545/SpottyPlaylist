@@ -51,11 +51,7 @@ impl CommunityPlaylistApp {
         tray: Option<SystemTray>,
     ) -> Self {
         let state = UiState::default();
-        apply_theme_and_zoom(
-            &cc.egui_ctx,
-            state.settings.ui_theme,
-            state.settings.ui_zoom_percent,
-        );
+        apply_theme_and_zoom(&cc.egui_ctx, state.settings.ui_theme, 100);
 
         let _ = cmd_tx.try_send(UiCommand::LoadBootstrap);
 
@@ -985,11 +981,7 @@ impl eframe::App for CommunityPlaylistApp {
 
         ctx.request_repaint_after(Duration::from_millis(250));
 
-        apply_theme_and_zoom(
-            ctx,
-            self.state.settings.ui_theme,
-            self.state.settings.ui_zoom_percent,
-        );
+        apply_theme_and_zoom(ctx, self.state.settings.ui_theme, 100);
         let palette = AppPalette::for_theme(self.state.settings.ui_theme);
 
         // Centered wizard chrome vs. full sidebar shell.

@@ -50,21 +50,32 @@ pub fn show(
 
     ui.add_space(14.0_f32);
 
-    let scroll_h = (ui.available_height() - 62.0_f32).max(160.0_f32);
+    let container_rect = ui.available_rect_before_wrap();
+    let scroll_h = container_rect.height().max(160.0_f32);
     egui::ScrollArea::vertical()
         .max_height(scroll_h)
-        .show(ui, |ui| match state.settings_tab {
-            SettingsTab::Spotify => tab_spotify(ui, state, palette, send),
-            SettingsTab::Discord => tab_discord(ui, state, palette, send),
-            SettingsTab::Twitch => tab_twitch(ui, state, palette, send),
-            SettingsTab::DedupAndCatchup => tab_dedup_catchup(ui, state, palette),
-            SettingsTab::ReplyTemplates => tab_templates(ui, state, palette),
-            SettingsTab::AppearanceAndTray => tab_appearance(ui, state, palette),
-            SettingsTab::BackupAndMaintenance => tab_security_and_data(ui, state, palette, send),
-            SettingsTab::Updates => tab_updates(ui, state, palette, send),
+        .show(ui, |ui| {
+            match state.settings_tab {
+                SettingsTab::Spotify => tab_spotify(ui, state, palette, send),
+                SettingsTab::Discord => tab_discord(ui, state, palette, send),
+                SettingsTab::Twitch => tab_twitch(ui, state, palette, send),
+                SettingsTab::DedupAndCatchup => tab_dedup_catchup(ui, state, palette),
+                SettingsTab::ReplyTemplates => tab_templates(ui, state, palette),
+                SettingsTab::AppearanceAndTray => tab_appearance(ui, state, palette),
+                SettingsTab::BackupAndMaintenance => tab_security_and_data(ui, state, palette, send),
+                SettingsTab::Updates => tab_updates(ui, state, palette, send),
+            }
+            // Extra scroll room so the last card clears the floating bottom-right save pill.
+            ui.add_space(56.0_f32);
         });
 
-    crate::ui::views::twitch_mapping::render_sticky_save_bar(ui, state, palette, send);
+    crate::ui::views::twitch_mapping::render_sticky_save_bar(
+        ui,
+        container_rect,
+        state,
+        palette,
+        send,
+    );
 }
 
 fn tab_spotify(
@@ -742,37 +753,6 @@ fn tab_appearance(ui: &mut Ui, state: &mut UiState, palette: &AppPalette) {
                     .radio_value(&mut state.settings.ui_theme, theme, label)
                     .changed()
                 {
-                    state.settings_dirty = true;
-                }
-            }
-        });
-    });
-
-    ui.add_space(14.0_f32);
-
-    card_frame(palette).show(ui, |ui| {
-        ui.set_min_width(ui.available_width());
-        section_title(ui, "UI Zoom Scaling (100% – 175%)", palette);
-        ui.add_space(8.0_f32);
-
-        if ui
-            .add(
-                egui::Slider::new(&mut state.settings.ui_zoom_percent, 100..=175)
-                    .suffix("%")
-                    .text("Scale"),
-            )
-            .changed()
-        {
-            state.settings_dirty = true;
-        }
-        ui.add_space(6.0_f32);
-        ui.horizontal_wrapped(|ui| {
-            for pct in [100_u32, 115, 125, 150, 175] {
-                if ui
-                    .selectable_label(state.settings.ui_zoom_percent == pct, format!("{pct}%"))
-                    .clicked()
-                {
-                    state.settings.ui_zoom_percent = pct;
                     state.settings_dirty = true;
                 }
             }
@@ -1482,11 +1462,6 @@ fn tab_updates(
                 );
             }
         });
-        muted_caption(
-            ui,
-            "Checks github.com/DEADALWAYS-4545/SpottyPlaylist releases automatically — no setup needed. When a new version is published, an update banner lets you download and install it in one click.",
-            palette,
-        );
         ui.add_space(10.0_f32);
 
         setting_row(
