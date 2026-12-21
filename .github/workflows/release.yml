@@ -109,12 +109,9 @@ jobs:
           .\scripts\build-installer.ps1 -VersionOverride "${{ steps.meta.outputs.version }}"
           $ver = "${{ steps.meta.outputs.version }}"
           $setup = "dist\SpottyPlaylist-Setup-$ver.exe"
-          $portable = "target\release\SpottyPlaylist.exe"
           $hash = (Get-FileHash -Path $setup -Algorithm SHA256).Hash.ToLowerInvariant()
-          $portableHash = (Get-FileHash -Path $portable -Algorithm SHA256).Hash.ToLowerInvariant()
           Add-Content -Path $env:GITHUB_ENV -Value "INSTALLER_PATH=$setup"
           Add-Content -Path $env:GITHUB_ENV -Value "INSTALLER_SHA256=$hash"
-          Add-Content -Path $env:GITHUB_ENV -Value "PORTABLE_SHA256=$portableHash"
 
       - name: Build release notes
         shell: pwsh
@@ -122,7 +119,6 @@ jobs:
           $ver = "${{ steps.meta.outputs.version }}"
           $channel = "${{ steps.meta.outputs.channel }}"
           $sha = "$env:INSTALLER_SHA256"
-          $portableSha = "$env:PORTABLE_SHA256"
           $commitMsg = (git log -1 --pretty=%B) -join "`n"
           $notes = @"
           ## SpottyPlaylist v$ver ($channel)
@@ -134,7 +130,6 @@ jobs:
 
           ### Checksum
           SHA256: $sha
-          Portable-SHA256: $portableSha
           "@
           Set-Content -Path "release_notes.md" -Value $notes -Encoding UTF8
 
@@ -149,4 +144,3 @@ jobs:
           files: |
             ${{ env.INSTALLER_PATH }}
             ${{ env.INSTALLER_PATH }}.sha256
-            target\release\SpottyPlaylist.exe

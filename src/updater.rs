@@ -19,8 +19,11 @@ pub const DEFAULT_UPDATER_MANIFEST_URL: &str =
 pub const DEFAULT_UPDATER_RELEASES_LIST_URL: &str =
     "https://api.github.com/repos/DEADALWAYS-4545/SpottyPlaylist/releases?per_page=20";
 
-/// Release notes displayed in **Settings → Updates** for the current version (`v0.1.0`).
+/// Release notes displayed in **Settings → Updates** for the current build.
 pub const CURRENT_RELEASE_NOTES: &str = "\
+• SpottyPlaylist now reopens automatically after a successful in-app update.\n\
+• Setup waits for the previous instance to close, including when updating from older versions.\n\
+• A shutdown timeout helps prevent a background process from blocking manual launches.\n\n\
 • Pure-Rust native Windows app (zero HTML, zero WebView2, zero OpenSSL)\n\
 • Spotify 2026 /items API with silent token refresh & rotation\n\
 • Discord multi-channel routing (1:1, Broadcast, Tag prefixes) & downtime catch-up\n\
@@ -195,49 +198,23 @@ pub fn parse_github_releases_list(
     Ok(best)
 }
 
-/// Returns `true` when the running binary is outside `Program Files` (portable/dev layout).
-pub fn is_portable_install() -> bool {
-    let Ok(exe) = std::env::current_exe() else {
-        return false;
-    };
-    let lower = exe.to_string_lossy().to_ascii_lowercase();
-    !(lower.contains(r"\program files\") || lower.contains(r"\program files (x86)\"))
-}
-
 fn release_to_update(gh: GitHubRelease) -> Result<AvailableUpdate, String> {
-    release_to_update_for_mode(gh, is_portable_install())
-}
-
-fn release_to_update_for_mode(
-    gh: GitHubRelease,
-    prefer_portable: bool,
-) -> Result<AvailableUpdate, String> {
     let version = gh.tag_name.trim().trim_start_matches(['v', 'V']).to_string();
-    let find_setup = || {
-        gh.assets.iter().find(|a| {
+    let asset = gh
+        .assets
+        .iter()
+        .find(|a| {
             let name = a.name.to_ascii_lowercase();
-            (name.contains("setup") || name.contains("installer")) && name.ends_with(".exe")
+            name.contains("setup") && name.ends_with(".exe")
         })
-    };
-    let find_portable = || {
-        gh.assets.iter().find(|a| {
-            let name = a.name.to_ascii_lowercase();
-            name.ends_with(".exe") && !name.contains("setup") && !name.contains("installer")
+        .or_else(|| {
+            gh.assets
+                .iter()
+                .find(|a| a.name.to_ascii_lowercase().ends_with(".exe"))
         })
-    };
+        .ok_or_else(|| "GitHub release contains no Windows .exe installer asset".to_string())?;
 
-    let asset = if prefer_portable {
-        find_portable().or_else(find_setup)
-    } else {
-        find_setup().or_else(find_portable)
-    }
-    .ok_or_else(|| "GitHub release contains no Windows .exe installer asset".to_string())?;
-
-    let is_setup = is_setup_installer_url(&asset.browser_download_url);
-    let sha256 = gh
-        .body
-        .as_deref()
-        .and_then(|notes| extract_sha256_for_asset(notes, is_setup));
+    let sha256 = gh.body.as_deref().and_then(extract_sha256_from_notes);
 
     Ok(AvailableUpdate {
         version,
@@ -248,20 +225,11 @@ fn release_to_update_for_mode(
     })
 }
 
-fn extract_sha256_for_asset(notes: &str, is_setup: bool) -> Option<String> {
+fn extract_sha256_from_notes(notes: &str) -> Option<String> {
     for line in notes.lines() {
-        let lower = line.trim_start().to_ascii_lowercase();
-        let is_portable_line = lower.starts_with("portable-sha256")
-            || lower.starts_with("portable sha256");
-        if is_setup && is_portable_line {
-            continue;
-        }
-        if !is_setup && !is_portable_line {
-            continue;
-        }
+        let lower = line.to_ascii_lowercase();
         if let Some(pos) = lower.find("sha256") {
-            let trimmed = line.trim_start();
-            let tail = &trimmed[pos + 6..];
+            let tail = &line[pos + 6..];
             let candidate = tail
                 .trim_start_matches(|c: char| c == ':' || c == '-' || c.is_whitespace() || c == '`')
                 .split(|c: char| !c.is_ascii_hexdigit())
@@ -399,180 +367,16 @@ pub async fn download_and_verify_update(
     Ok(dest_path)
 }
 
-/// Returns `true` if `url` points to a Setup installer executable (vs. a standalone portable `.exe`).
-pub fn is_setup_installer_url(url: &str) -> bool {
-    let filename = url
-        .split('?')
-        .next()
-        .unwrap_or(url)
-        .rsplit('/')
-        .next()
-        .unwrap_or(url)
-        .to_ascii_lowercase();
-    filename.contains("setup") || filename.contains("installer")
-}
-
-/// Escape a literal string for safe embedding inside a PowerShell single-quoted literal.
-pub fn ps_single_quote(value: &str) -> String {
-    format!("'{}'", value.replace('\'', "''"))
-}
-
-/// Build the detached PowerShell script that performs a Discord/Steam-style silent update:
-/// 1. Waits for the exiting SpottyPlaylist PID to release `AppMutex` and file locks.
-/// 2. Either runs the Inno Setup installer silently (`/VERYSILENT`, zero wizard UI) OR
-///    atomically swaps a portable `.exe` in place (with rollback on error).
-/// 3. Relaunches SpottyPlaylist automatically as the normal (non-elevated) user.
-pub fn build_silent_update_script(
-    asset_path: &Path,
-    current_exe: &Path,
-    current_pid: u32,
-    is_setup_installer: bool,
-    log_dir: &Path,
-) -> String {
-    let asset_q = ps_single_quote(&asset_path.to_string_lossy());
-    let exe_q = ps_single_quote(&current_exe.to_string_lossy());
-    let log_dir_q = ps_single_quote(&log_dir.to_string_lossy());
-    let inno_log_q = ps_single_quote(&log_dir.join("inno_update.log").to_string_lossy());
-    let update_log_q = ps_single_quote(&log_dir.join("update.log").to_string_lossy());
-    let backup_q = ps_single_quote(&format!("{}.old", current_exe.to_string_lossy()));
-
-    let apply_block = if is_setup_installer {
-        format!(
-            r#"$logArg = '/LOG="' + {inno_log_q} + '"'
-    $proc = Start-Process -FilePath {asset_q} -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/CLOSEAPPLICATIONS', $logArg) -Wait -PassThru
-    $code = $proc.ExitCode
-    Add-Content -Path {update_log_q} -Value ("$(Get-Date -Format o) silent setup exit code: $code")
-    if ($code -eq 0) {{
-        Remove-Item -Path {asset_q} -Force -ErrorAction SilentlyContinue
-        foreach ($rk in @(
-            'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{{B3F5E4A1-8E6C-4C1B-9A2D-7F1E4C9B8A30}}_is1',
-            'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{{B3F5E4A1-8E6C-4C1B-9A2D-7F1E4C9B8A30}}_is1'
-        )) {{
-            if (Test-Path $rk) {{
-                $loc = (Get-ItemProperty -Path $rk -Name InstallLocation -ErrorAction SilentlyContinue).InstallLocation
-                if ($loc) {{
-                    $candidate = Join-Path $loc 'SpottyPlaylist.exe'
-                    if (Test-Path $candidate) {{
-                        $relaunchExe = $candidate
-                        break
-                    }}
-                }}
-            }}
-        }}
-    }}"#
-        )
-    } else {
-        format!(
-            r#"Remove-Item -Path {backup_q} -Force -ErrorAction SilentlyContinue
-    Move-Item -Path {exe_q} -Destination {backup_q} -Force
-    try {{
-        Move-Item -Path {asset_q} -Destination {exe_q} -Force
-        Remove-Item -Path {backup_q} -Force -ErrorAction SilentlyContinue
-        Add-Content -Path {update_log_q} -Value ("$(Get-Date -Format o) portable exe swapped cleanly")
-    }} catch {{
-        if (Test-Path {backup_q}) {{
-            Move-Item -Path {backup_q} -Destination {exe_q} -Force -ErrorAction SilentlyContinue
-        }}
-        throw
-    }}"#
-        )
-    };
-
-    format!(
-        r#"$ErrorActionPreference = 'Stop'
-$logDir = {log_dir_q}
-New-Item -ItemType Directory -Path $logDir -Force | Out-Null
-$relaunchExe = {exe_q}
-Add-Content -Path {update_log_q} -Value ("$(Get-Date -Format o) updater started pid={current_pid} setup={is_setup_installer} asset=" + {asset_q})
-$deadline = (Get-Date).AddSeconds(20)
-while ((Get-Date) -lt $deadline) {{
-    if (-not (Get-Process -Id {current_pid} -ErrorAction SilentlyContinue)) {{ break }}
-    Start-Sleep -Milliseconds 200
-}}
-Start-Sleep -Milliseconds 300
-try {{
-    {apply_block}
-}} catch {{
-    Add-Content -Path {update_log_q} -Value ("$(Get-Date -Format o) update failed: $($_.Exception.Message)")
-}} finally {{
-    if (Test-Path $relaunchExe) {{
-        Add-Content -Path {update_log_q} -Value ("$(Get-Date -Format o) relaunching " + $relaunchExe)
-        Start-Process -FilePath $relaunchExe
-    }} else {{
-        Add-Content -Path {update_log_q} -Value ("$(Get-Date -Format o) relaunch target missing: " + $relaunchExe)
-    }}
-}}
-"#
-    )
-}
-
-/// Spawn the silent detached updater helper and relaunch SpottyPlaylist automatically once done.
-/// No installer wizard window and no PowerShell console window are shown.
-pub fn launch_silent_update_and_relaunch(
-    asset_path: &Path,
-    download_url: &str,
-) -> Result<(), String> {
-    if !asset_path.exists() {
-        return Err("Downloaded update file does not exist".to_string());
-    }
-    let current_exe = std::env::current_exe()
-        .map_err(|e| format!("Failed to locate current executable: {e}"))?;
-    let log_dir = crate::db::default_data_dir()
-        .unwrap_or_else(|_| std::env::temp_dir().join("SpottyPlaylistUpdates"));
-    let is_setup = is_setup_installer_url(download_url);
-
-    let script = build_silent_update_script(
-        asset_path,
-        &current_exe,
-        std::process::id(),
-        is_setup,
-        &log_dir,
-    );
-
-    #[cfg(target_os = "windows")]
-    {
-        use base64::{engine::general_purpose::STANDARD, Engine as _};
-        use std::os::windows::process::CommandExt;
-        use std::process::Stdio;
-
-        // NOTE: Do NOT combine CREATE_NO_WINDOW with DETACHED_PROCESS — Win32 documents them
-        // as mutually exclusive and combining them can prevent PowerShell from executing.
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-
-        let utf16_bytes: Vec<u8> = script
-            .encode_utf16()
-            .flat_map(|unit| unit.to_le_bytes())
-            .collect();
-        let encoded = STANDARD.encode(utf16_bytes);
-
-        std::process::Command::new("powershell.exe")
-            .args([
-                "-NoProfile",
-                "-NonInteractive",
-                "-ExecutionPolicy",
-                "Bypass",
-                "-EncodedCommand",
-                &encoded,
-            ])
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .creation_flags(CREATE_NO_WINDOW)
-            .spawn()
-            .map_err(|e| format!("Failed to start silent updater: {e}"))?;
-        Ok(())
-    }
-
-    #[cfg(not(target_os = "windows"))]
-    {
-        let _ = script;
-        Err("Silent self-update is only supported on Windows".to_string())
-    }
-}
-
-/// Legacy helper kept for direct installer launch if needed.
+/// Launch the downloaded installer detached so SpottyPlaylist can exit and release `AppMutex`.
 pub fn launch_installer(path: &Path) -> Result<(), String> {
-    launch_silent_update_and_relaunch(path, &path.to_string_lossy())
+    if !path.exists() {
+        return Err("Downloaded update installer does not exist".to_string());
+    }
+    std::process::Command::new(path)
+        .args(["/SPOTTYUPDATE=1", "/NORESTART", "/LOG"])
+        .spawn()
+        .map_err(|e| format!("Failed to launch update installer: {e}"))?;
+    Ok(())
 }
 
 #[derive(Deserialize)]

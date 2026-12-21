@@ -305,6 +305,15 @@ impl CommunityPlaylistApp {
                     match res {
                         Ok(msg) => {
                             self.state.push_toast("info", msg);
+                            // A hidden viewport can stop processing Close before main
+                            // reaches its worker timeout. Bound the entire update exit.
+                            let _ = thread::Builder::new()
+                                .name("update-exit-watchdog".into())
+                                .spawn(|| {
+                                    thread::sleep(Duration::from_secs(8));
+                                    tracing::warn!("update shutdown timed out");
+                                    std::process::exit(0);
+                                });
                             self.state.quitting = true;
                         }
                         Err(err) => {
@@ -1064,15 +1073,11 @@ impl eframe::App for CommunityPlaylistApp {
                                                     Some(upd.version.clone());
                                             }
                                             if self.state.update_downloading {
-                                                muted_caption(
-                                                    ui,
-                                                    "Installing update...",
-                                                    &palette,
-                                                );
+                                                muted_caption(ui, "Downloading...", &palette);
                                             } else if primary_button(
                                                 ui,
-                                                "Update & Restart",
-                                                "Download update silently, verify checksum, apply, and restart SpottyPlaylist automatically",
+                                                "Download & Update",
+                                                "Download installer, verify checksum, and launch update",
                                                 &palette,
                                             )
                                             .clicked()

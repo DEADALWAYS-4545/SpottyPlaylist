@@ -40,8 +40,9 @@ fn main() {
     let db_path = match db::default_db_path() {
         Ok(p) => p,
         Err(err) => {
-            let msg = format!("Failed to resolve local application data directory: {err}");
-            report_fatal_error(&msg);
+            report_fatal_error(&format!(
+                "Failed to resolve local application data directory: {err}"
+            ));
             return;
         }
     };
@@ -51,8 +52,7 @@ fn main() {
     let rt = match RuntimeBuilder::new_multi_thread().enable_all().build() {
         Ok(r) => r,
         Err(err) => {
-            let msg = format!("Failed to initialize Tokio runtime: {err}");
-            report_fatal_error(&msg);
+            report_fatal_error(&format!("Failed to initialize Tokio runtime: {err}"));
             return;
         }
     };
@@ -117,8 +117,7 @@ fn main() {
     let (pool, protector) = match init_res {
         Ok(pair) => pair,
         Err(err) => {
-            let msg = format!("Failed to initialize SQLite database: {err}");
-            report_fatal_error(&msg);
+            report_fatal_error(&format!("Failed to initialize SQLite database: {err}"));
             return;
         }
     };
@@ -168,6 +167,9 @@ fn main() {
                 }
                 let _ = tokio::time::timeout(Duration::from_secs(2), worker_pool.close()).await;
             });
+            // Runtime teardown may wait indefinitely for blocking tasks. Include
+            // it in the shutdown deadline before telling main it is safe to join.
+            rt.shutdown_timeout(Duration::from_secs(1));
             let _ = worker_done_tx.send(());
         }) {
         Ok(h) => h,
@@ -219,8 +221,9 @@ fn main() {
     );
 
     if let Err(err) = run_res {
-        let msg = format!("Desktop UI failed to start or exited with an error: {err}");
-        report_fatal_error(&msg);
+        report_fatal_error(&format!(
+            "Desktop UI failed to start or exited with an error: {err}"
+        ));
     }
 
     // Always signal clean shutdown even if the OS closed the window directly
