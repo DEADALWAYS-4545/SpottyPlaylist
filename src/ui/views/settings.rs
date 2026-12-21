@@ -1504,64 +1504,20 @@ fn tab_updates(
             .clicked()
             {
                 send(UiCommand::CheckForUpdates {
-                    manifest_url_override: Some(state.settings.updater_manifest_url.clone()),
+                    manifest_url_override: Some(String::new()),
                     include_beta: Some(state.settings.updater_include_beta),
                 });
-            }
-            if accessible_button(
-                ui,
-                "Open Update Log",
-                "Open %LOCALAPPDATA%\\CommunityPlaylistManager\\update.log to inspect updater diagnostics",
-            )
-            .clicked()
-            {
-                let log_path = crate::updater::update_log_path();
-                if let Some(parent) = log_path.parent() {
-                    let _ = std::fs::create_dir_all(parent);
-                }
-                if !log_path.exists() {
-                    crate::updater::append_update_log("Update log opened from Settings");
-                }
-                #[cfg(target_os = "windows")]
-                {
-                    let _ = std::process::Command::new("notepad.exe")
-                        .arg(&log_path)
-                        .spawn();
-                }
             }
             if let Some(res) = &state.update_check_status {
                 match res {
                     Ok(Some(u)) => {
                         status_pill(ui, "↑", &format!("Update v{} available", u.version), palette.info)
                     }
-                    Ok(None) => status_pill(ui, "✓", "You are on the latest version", palette.success),
+                    Ok(None) => status_pill(ui, "●", "You are on the latest version", palette.success),
                     Err(e) => status_pill(ui, "▲", e, palette.danger),
                 }
             }
         });
-
-        ui.add_space(10.0_f32);
-        egui::CollapsingHeader::new("Advanced: Custom Update URL (optional)")
-            .default_open(false)
-            .show(ui, |ui| {
-                muted_caption(
-                    ui,
-                    "Leave blank to use the built-in SpottyPlaylist GitHub Releases feed.",
-                    palette,
-                );
-                ui.add_space(6.0_f32);
-                if ui
-                    .add(
-                        egui::TextEdit::singleline(&mut state.settings.updater_manifest_url)
-                            .desired_width(420.0_f32)
-                            .margin(Margin::symmetric(10, 7))
-                            .hint_text("https://api.github.com/repos/DEADALWAYS-4545/SpottyPlaylist/releases/latest"),
-                    )
-                    .changed()
-                {
-                    state.settings_dirty = true;
-                }
-            });
     });
 
     ui.add_space(14.0_f32);

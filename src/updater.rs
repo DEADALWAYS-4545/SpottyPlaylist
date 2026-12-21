@@ -21,10 +21,11 @@ pub const DEFAULT_UPDATER_RELEASES_LIST_URL: &str =
 
 /// Release notes displayed in **Settings → Updates** for the current build.
 pub const CURRENT_RELEASE_NOTES: &str = "\
-• Silent Discord/Steam-style Update & Restart with full update.log & inno_update.log diagnostics.\n\
+• Silent Discord/Steam-style Update & Restart (no installer wizard box).\n\
 • Twitch one-click browser sign-in (Broadcaster & Bot) is now included in the First-Run Setup Wizard.\n\
 • Automatic CRLF/LF SQLite migration checksum repair prevents startup crashes across builds.\n\
-• Crash logger and native Windows error dialog catch fatal startup errors.\n\n\
+• Crash logger and native Windows error dialog catch fatal startup errors.\n\
+• Streamlined Settings → Updates screen and compact floating Save pill.\n\n\
 • Pure-Rust native Windows app (zero HTML, zero WebView2, zero OpenSSL)\n\
 • Spotify 2026 /items API with silent token refresh & rotation\n\
 • Discord multi-channel routing (1:1, Broadcast, Tag prefixes) & downtime catch-up\n\

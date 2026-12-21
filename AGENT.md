@@ -82,7 +82,7 @@ Strict one-way dependency rules prevent UI freezing and spaghetti coupling:
   - `dedup.rs` — 3-tier per-playlist duplicate detection + text normalization.
   - `processor.rs` — Unified submission pipeline shared by `LIVE` and `CATCHUP` events and approval resolution.
 - `src/worker/` — Owns the Tokio runtime handle, coordinates `discord`, `spotify`, `db`, and `pipeline`, processes `UiCommand`, emits `WorkerEvent`.
-- `src/ui/` — Pure `eframe`/`egui` views, theme/zoom styling, `accesskit` annotations, view-model state, keyboard shortcuts. **Never blocks on async I/O or SQLite queries on the UI thread.**
+- `src/ui/` — Pure `eframe`/`egui` views, theme styling, `accesskit` annotations, view-model state, keyboard shortcuts. **Never blocks on async I/O or SQLite queries on the UI thread.**
 - `src/tray/` — Windows system tray icon, menu actions, show/hide window requests.
 - `src/export/` — CSV/JSON song history serialization.
 

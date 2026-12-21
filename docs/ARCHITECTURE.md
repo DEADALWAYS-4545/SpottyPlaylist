@@ -259,7 +259,7 @@ Spottyplaylist/
 │       ├── mod.rs
 │       ├── app.rs                # eframe::App implementation, nav shell, event polling
 │       ├── state.rs              # UI-side view-model cache & form drafts
-│       ├── theme.rs              # Dark, Light, High-Contrast palettes & 100%-175% zoom
+│       ├── theme.rs              # Dark, Light, High-Contrast palettes & spacing tokens
 │       ├── a11y.rs               # AccessKit helper widgets & focus management
 │       ├── widgets/
 │       │   ├── mod.rs

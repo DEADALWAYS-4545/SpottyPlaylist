@@ -7,10 +7,10 @@
 ; Zero external dependencies (no WebView2, no OpenSSL, no VCRedist downloader required).
 
 #ifndef MyAppVersion
-  #define MyAppVersion "0.1.0"
+  #define MyAppVersion "0.1.2"
 #endif
 #ifndef MyAppNumericVersion
-  #define MyAppNumericVersion "0.1.0.0"
+  #define MyAppNumericVersion "0.1.2.0"
 #endif
 
 #define MyAppName "SpottyPlaylist"

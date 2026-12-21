@@ -79,8 +79,8 @@ flowchart LR
 **Goal:** Deliver the complete native Windows GUI with zero manual config files, system tray operation, and full accessibility support.
 
 ### Deliverables
-- `src/ui/app.rs` & `src/ui/theme.rs` — Persistent sidebar shell, status bar, toast manager, Dark/Light/High-Contrast themes, `100%`–`175%` UI zoom scaling.
-- `src/ui/views/setup_wizard.rs` — 4-step First-Run Setup Wizard with connection tests and permissions checklist.
+- `src/ui/app.rs` & `src/ui/theme.rs` — Collapsible sidebar shell, status bar, toast manager, Dark/Light/High-Contrast themes.
+- `src/ui/views/setup_wizard.rs` — 5-step First-Run Setup Wizard (Spotify, Discord Bot, Twitch, First Route, Preferences) with connection tests and permissions checklist.
 - `src/ui/views/approval_queue.rs` — Side-by-side duplicate review, match reason badges, multi-select approve/reject, keyboard triage (`J`/`K`/`A`/`R`).
 - `src/ui/views/history_log.rs` — Virtualized `egui_extras::TableBuilder`, search/filter bar, local-ID detail drawer, retry failed add button, one-click CSV/JSON export (`src/export/`).
 - `src/ui/views/routing_rules.rs` — Rule builder for 1-to-1, Broadcast, and Prefix + fallback; playlist dropdown (`GET /v1/me/playlists`) and Create New Playlist modal (`POST /v1/me/playlists`).
@@ -91,7 +91,7 @@ flowchart LR
 ### Definition of Done
 - Fresh launch with no pre-existing files opens the First-Run Setup Wizard and completes end-to-end configuration entirely inside the GUI.
 - Zero blocking I/O on the UI thread (smooth rendering during catch-up and exports).
-- All 5 views usable at `100%`, `125%`, `150%`, and `175%` zoom without clipping or overlapping controls.
+- All 6 views (Setup Wizard, Approval Queue, History Log, Discord Mapping, Twitch Mapping, Settings) render cleanly without clipping or overlapping controls.
 - Tray close/reopen/pause/quit lifecycle works cleanly on Windows.
 
 ---
@@ -110,7 +110,7 @@ flowchart LR
 
 ### Definition of Done
 - Standalone `.exe` runs cleanly on a clean Windows machine without requiring Rust, OpenSSL, WebView2, or manual config files.
-- All automated unit & integration tests pass; manual checklist (setup, live drop, broadcast, prefix, dedup approval via UI & Discord button, downtime catch-up, CSV/JSON export, high-contrast, 175% zoom, Narrator, tray) signed off.
+- All automated unit & integration tests pass; manual checklist (setup, live drop, broadcast, prefix, dedup approval via UI & Discord button, downtime catch-up, CSV/JSON export, high-contrast, Narrator, tray) signed off.
 
 ---
 

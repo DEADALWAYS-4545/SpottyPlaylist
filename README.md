@@ -6,20 +6,20 @@ A **pure-Rust native Windows desktop application** (`eframe` / `egui`, GPU-rende
 
 ## Download (Windows 64-bit)
 
-**[Download Latest Installer (GitHub Releases)](https://github.com/DEADALWAYS-4545/SpottyPlaylist/releases/latest)**
+**[⬇ Download SpottyPlaylist v0.1.2 (Direct Installer Download)](https://github.com/DEADALWAYS-4545/SpottyPlaylist/releases/download/v0.1.2/SpottyPlaylist-Setup-0.1.2.exe)**
 
-- **Direct `v0.1.0` installer link:** [`SpottyPlaylist-Setup-0.1.0.exe`](https://github.com/DEADALWAYS-4545/SpottyPlaylist/releases/download/v0.1.0/SpottyPlaylist-Setup-0.1.0.exe)
-- Supports **Install**, **Update** (keeps all data & logins), **Repair** (restores clean binaries & shortcuts), and **Uninstall** (asks before deleting local data).
-- No WebView2, OpenSSL, or extra runtimes required.
+- **[All Versions & Beta Releases](https://github.com/DEADALWAYS-4545/SpottyPlaylist/releases)** — browse every stable release and beta pre-release.
+- Supports **Install**, **Update** (keeps all songs, settings, and logins), **Repair** (restores clean binaries & shortcuts), and **Uninstall** (asks before deleting local data).
+- Zero external dependencies — no WebView2, OpenSSL, or extra runtimes required.
 
 Verify a downloaded installer in PowerShell:
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\SpottyPlaylist-Setup-0.1.0.exe
+Get-FileHash -Algorithm SHA256 .\SpottyPlaylist-Setup-0.1.2.exe
 ```
 
-### Automatic In-App Updates & Beta Channel
-SpottyPlaylist checks `https://github.com/DEADALWAYS-4545/SpottyPlaylist/releases` automatically on startup—no setup required. When a new version is published, an **Update Available** banner downloads, verifies SHA-256 checksums, and launches the installer cleanly.
+### Automatic In-App Updates (Stable & Beta)
+SpottyPlaylist checks GitHub Releases automatically on startup — no setup required. When a newer build is available, click **Update & Restart** to download, verify its SHA-256 checksum, apply the update silently, and relaunch automatically (no installer wizard).
 
 Want early features before stable releases? Enable **Include Beta / Pre-release updates** in **Settings → Updates**.
 
@@ -27,22 +27,32 @@ Want early features before stable releases? Enable **Include Beta / Pre-release 
 
 ## Key Features
 
-- **100% In-App Configuration:** First-Run Setup Wizard, dedicated platform tabs (**Spotify**, **Discord**, **Twitch**), collapsible AI-style sidebar with custom vector icons, debounced auto-save, and sticky bottom **Save & Apply Settings** bar—no `config.toml` or `.env` files to edit.
+- **100% In-App Configuration:** 5-step First-Run Setup Wizard (**Spotify → Discord Bot → Twitch → First Route → Preferences**), dedicated platform tabs (**Spotify**, **Discord**, **Twitch**), collapsible sidebar with custom vector icons, debounced auto-save, and a compact floating bottom-right **Save & Apply Settings** pill — zero `config.toml` or `.env` files to edit.
 - **Privacy & Anonymity:** Only the host Spotify account touches Spotify playlists. Member Discord/Twitch user IDs and display names are stored strictly locally in SQLite (never sent to Spotify). Optional auto-delete removes a user's Discord message only *after* the reply/queue step succeeds.
 - **Spotify 2026 `/items` API & Silent Auth:** Direct `reqwest` (`rustls-tls`) REST integration using silent background `refresh_token` exchange (with atomic rotation persistence) and Spotify's updated `/v1/playlists/{playlist_id}/items` endpoint (batched up to 100 URIs).
 - **Discord Mapping & Flexible Approvals:**
   - 1-to-1 channel-to-playlist, Broadcast/Mirror (one channel → multiple playlists), and Tag/Prefix routing (`!rock`, `!chill`) with fallback playlist.
-  - Approve/reject duplicates from the Windows app OR Discord buttons—authorized by **Server Administrators**, **Role IDs**, **Usernames/Display Names**, or **User IDs**.
+  - Approve/reject duplicates from the Windows app OR Discord buttons — authorized by **Server Administrators**, **Role IDs**, **Usernames/Display Names**, or **User IDs**.
   - Toggle **Approver-only Discord feedback** (ephemeral admin-only vs. public channel message showing who approved/rejected).
 - **Twitch One-Click Login & Multi-Rule Mapping:**
-  - Built-in **Sign in with Twitch** browser login (OAuth 2.0 PKCE loopback—no Client Secret, no tokens to copy).
+  - Built-in **Sign in with Twitch** browser login (OAuth 2.0 PKCE loopback — no Client Secret, no tokens to copy), available directly in both the Setup Wizard and **Settings → Twitch**.
   - Separate **Broadcaster Account** (for Channel Points) and optional **Bot Account** (for `!sr` chat replies).
   - **Auto-fetch Channel Points rewards** with cost & text-input check, **multiple reward rules**, and **multiple chat command rules**, each mapped to **one or more Spotify playlists**.
 - **3-Tier Per-Playlist Duplicate Detection:** Exact `track_id`, `ISRC`, and normalized `title + primary artist` (`STRICT` / `BALANCED` / `LENIENT`), checked against both local history and synced `playlist_items_cache`.
 - **Downtime Catch-Up:** Per-channel `GetMessages::after` watermark tracking with `START_FROM_NOW` default bootstrap and `BACKFILL_LAST_N` option.
 - **Allowlisted `spotify.link` Short-Link Resolver:** Strict host allowlisting, 4s timeout, and 3-hop redirect cap.
+- **Reliability & Safe Upgrades:** Automatic CRLF/LF SQLite migration checksum repair (zero data loss across Windows/CI builds), bounded shutdown with exit watchdog, and native error dialog + `crash.log` diagnostics.
 - **Windows DPAPI Secret Encryption:** Protects stored tokens/secrets at rest using Windows DPAPI (`dpapi:v1:`), with a Settings toggle to migrate back to plaintext when moving databases across PCs.
-- **Accessibility & System Tray:** AccessKit labels, keyboard shortcuts (`Tab`, `Ctrl+1..4`, `J`/`K`/`A`/`R`), Dark/Light/High-Contrast themes, `100%`–`175%` UI zoom (**Settings → Appearance & Tray**), single-instance guard, and minimize-to-tray background mode.
+- **Accessibility & System Tray:** AccessKit labels, keyboard shortcuts (`Tab`, `Ctrl+1..4`, `J`/`K`/`A`/`R`), Dark/Light/High-Contrast themes, single-instance guard, and minimize-to-tray background mode.
+
+---
+
+## Release Workflow (GitHub Actions)
+
+[`.github/workflows/release.yml`](.github/workflows/release.yml) builds and publishes Windows installers automatically:
+
+- **Beta channel:** Every push to `main` publishes a pre-release (`v<major>.<minor>.<patch+1>-beta.<run_number>`).
+- **Stable channel:** Pushing a version tag like `v0.1.2` publishes the **Latest Stable Release**.
 
 ---
 
@@ -88,3 +98,4 @@ All local state stays strictly on your computer:
 - Export history anytime via **History Log → Export CSV / Export JSON** (includes local submitter & approver names).
 - Export or import configuration backups via **Settings → Security & Data → Export / Import Backup JSON** (secrets excluded by default unless opted in).
 - Before moving `playlist_history.db` to another PC or Windows user account, turn off **Encrypt stored tokens with Windows DPAPI** in **Settings → Security & Data** and click **Save & Apply Settings**.
+- See [`docs/windows-update-test.md`](docs/windows-update-test.md) for the manual Windows update regression checklist.

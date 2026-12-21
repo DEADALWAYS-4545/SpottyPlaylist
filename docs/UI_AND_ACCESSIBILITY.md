@@ -74,8 +74,9 @@ Shown automatically when `settings.setup_completed == "false"`. Guides the user 
 
 - **Step 1 — Spotify Credentials:** Client ID, masked Client Secret, masked Refresh Token, optional Market code, `[Test Spotify Connection]` button (fetches playlist count via `GET /v1/me/playlists`).
 - **Step 2 — Discord Bot:** Masked Bot Token, Approver Discord User IDs (add/remove chip list with snowflake validation), copyable required-intents/permissions checklist (`MESSAGE_CONTENT`, etc.), `[Test Discord Token]` button.
-- **Step 3 — First Routing Rule:** Pick Discord channel ID (dropdown from cached guilds/channels after bot connects, or manual snowflake entry), pick routing mode (`1-to-1` / `Broadcast` / `Prefix`), pick target playlist from dropdown populated by `GET /v1/me/playlists` (or click `[+ Create New Playlist]` calling `POST /v1/me/playlists`).
-- **Step 4 — Privacy & Preferences:** Duplicate sensitivity (`STRICT` / `BALANCED` / `LENIENT`), auto-delete Discord message toggle, catch-up bootstrap policy (`Start from now` vs `Backfill last N`), theme/zoom quick picks, `[Finish Setup]` sets `setup_completed = true` and starts the worker.
+- **Step 3 — Twitch (Optional):** One-click browser sign-in (OAuth 2.0 PKCE loopback) for the Broadcaster account (Channel Points) and optional separate Bot account (chat commands/replies), or skip if Discord-only.
+- **Step 4 — First Routing Rule:** Pick Discord channel ID (manual snowflake entry), pick routing mode (`1-to-1` / `Broadcast` / `Prefix`), and target Spotify playlist ID.
+- **Step 5 — Privacy & Preferences:** Duplicate sensitivity (`STRICT` / `BALANCED` / `LENIENT`), auto-delete Discord message toggle, catch-up bootstrap policy (`Start from now` vs `Backfill last N`), DPAPI encryption, minimize-to-tray, `[Finish Setup]` sets `setup_completed = true` and starts the worker.
 
 ---
 
