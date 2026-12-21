@@ -2,16 +2,28 @@
 /target/
 /dist/
 *.rs.bk
+*.res
+*.pdb
+*.sha256
 
-# Local SQLite database & logs (never commit user data or tokens)
+# Local SQLite database, secrets, backups & logs (never commit user data or tokens)
 *.db
 *.db-wal
 *.db-shm
 *.log
+*.env
+.env*
+cpm_backup*.json
+playlist_history.csv
+playlist_history.json
 /backups/
 
 # OS & editor files
 .DS_Store
 Thumbs.db
+Desktop.ini
+*.tmp
+*.swp
+*.swo
 .vscode/
 .idea/

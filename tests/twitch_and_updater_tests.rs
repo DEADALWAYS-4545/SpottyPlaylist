@@ -14,7 +14,10 @@ use spotty_playlist::types::{
     SpotifyAddState, SubmissionSource, SubmissionStatus, SubmitterPlatform, TwitchCredentials,
     TwitchRolePolicy,
 };
-use spotty_playlist::updater::{is_newer_version, parse_update_manifest, verify_sha256};
+use spotty_playlist::updater::{
+    is_newer_version, parse_update_manifest, resolve_manifest_url, verify_sha256,
+    DEFAULT_UPDATER_MANIFEST_URL,
+};
 
 #[test]
 fn twitch_irc_parsing_commands_and_role_policy() {
@@ -88,6 +91,11 @@ fn twitch_eventsub_parsing_and_reward_filter() {
 #[test]
 fn updater_semver_manifests_and_sha256_verification() {
     assert!(is_newer_version("0.1.0", "0.2.0"));
+    assert_eq!(resolve_manifest_url(""), DEFAULT_UPDATER_MANIFEST_URL);
+    assert_eq!(
+        resolve_manifest_url("  https://custom.example/update.json "),
+        "https://custom.example/update.json"
+    );
     assert!(is_newer_version("0.1.0", "v1.0.0"));
     assert!(!is_newer_version("0.2.0", "0.2.0"));
     assert!(!is_newer_version("1.0.0", "0.9.9"));

@@ -1474,31 +1474,11 @@ fn tab_updates(
         });
         muted_caption(
             ui,
-            "Point to an HTTPS JSON manifest or GitHub Releases API latest endpoint. When you publish a new version, users see an in-app banner and can update in one click.",
+            "Checks github.com/DEADALWAYS-4545/SpottyPlaylist releases automatically — no setup needed. When a new version is published, an update banner lets you download and install it in one click.",
             palette,
         );
         ui.add_space(10.0_f32);
 
-        egui::Grid::new("settings_updater_grid")
-            .num_columns(2)
-            .spacing([18.0_f32, 10.0_f32])
-            .show(ui, |ui| {
-                ui.label("Manifest URL (HTTPS)");
-                if ui
-                    .add(
-                        egui::TextEdit::singleline(&mut state.settings.updater_manifest_url)
-                            .desired_width(420.0_f32)
-                            .margin(Margin::symmetric(10, 7))
-                            .hint_text("https://api.github.com/repos/<owner>/<repo>/releases/latest"),
-                    )
-                    .changed()
-                {
-                    state.settings_dirty = true;
-                }
-                ui.end_row();
-            });
-
-        ui.add_space(6.0_f32);
         setting_row(
             ui,
             "Check for updates on startup",
@@ -1519,7 +1499,7 @@ fn tab_updates(
             if accessible_button(
                 ui,
                 "Check for Updates Now",
-                "Query the configured HTTPS update manifest",
+                "Check GitHub Releases for a newer version of SpottyPlaylist",
             )
             .clicked()
             {
@@ -1537,6 +1517,29 @@ fn tab_updates(
                 }
             }
         });
+
+        ui.add_space(10.0_f32);
+        egui::CollapsingHeader::new("Advanced: Custom Update URL (optional)")
+            .default_open(false)
+            .show(ui, |ui| {
+                muted_caption(
+                    ui,
+                    "Leave blank to use the built-in SpottyPlaylist GitHub Releases feed.",
+                    palette,
+                );
+                ui.add_space(6.0_f32);
+                if ui
+                    .add(
+                        egui::TextEdit::singleline(&mut state.settings.updater_manifest_url)
+                            .desired_width(420.0_f32)
+                            .margin(Margin::symmetric(10, 7))
+                            .hint_text("https://api.github.com/repos/DEADALWAYS-4545/SpottyPlaylist/releases/latest"),
+                    )
+                    .changed()
+                {
+                    state.settings_dirty = true;
+                }
+            });
     });
 
     if let Some(upd) = state.status.available_update.clone() {

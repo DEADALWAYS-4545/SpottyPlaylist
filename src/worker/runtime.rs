@@ -184,12 +184,12 @@ impl BackgroundWorker {
         let mut twitch_login_cancel: Option<CancellationToken> = None;
         self.start_services_if_configured(&mut active).await;
 
-        // Non-blocking startup update check (only if configured with an https:// manifest URL).
+        // Non-blocking startup update check (uses built-in GitHub Releases URL if none set).
         if let Ok(draft) =
             settings_repo::load_full_settings_draft(&self.pool, self.protector.as_ref()).await
         {
-            let url = draft.updater_manifest_url.trim().to_string();
-            if draft.updater_check_on_startup && !url.is_empty() {
+            let url = updater::resolve_manifest_url(&draft.updater_manifest_url);
+            if draft.updater_check_on_startup {
                 let event_tx = self.event_tx.clone();
                 let status_tx = self.status_tx.clone();
                 let cancel = self.cancel.clone();
@@ -445,7 +445,7 @@ impl BackgroundWorker {
                             });
                         }
                         UiCommand::CheckForUpdates { manifest_url_override } => {
-                            let url = if let Some(u) = manifest_url_override {
+                            let raw_url = if let Some(u) = manifest_url_override {
                                 u
                             } else {
                                 settings_repo::get_raw(
@@ -458,6 +458,7 @@ impl BackgroundWorker {
                                 .flatten()
                                 .unwrap_or_default()
                             };
+                            let url = updater::resolve_manifest_url(&raw_url);
                             let event_tx = self.event_tx.clone();
                             let status_tx = self.status_tx.clone();
                             tokio::spawn(async move {

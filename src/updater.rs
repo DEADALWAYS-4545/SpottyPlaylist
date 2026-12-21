@@ -10,6 +10,20 @@ use crate::types::AvailableUpdate;
 const CHECK_TIMEOUT_SECS: u64 = 12;
 const DOWNLOAD_TIMEOUT_SECS: u64 = 120;
 
+/// Built-in GitHub Releases API endpoint for automatic SpottyPlaylist updates.
+pub const DEFAULT_UPDATER_MANIFEST_URL: &str =
+    "https://api.github.com/repos/DEADALWAYS-4545/SpottyPlaylist/releases/latest";
+
+/// Return the custom update manifest URL if supplied, otherwise the built-in GitHub repo URL.
+pub fn resolve_manifest_url(custom: &str) -> String {
+    let trimmed = custom.trim();
+    if trimmed.is_empty() {
+        DEFAULT_UPDATER_MANIFEST_URL.to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
 /// Compare two version strings (`major.minor.patch`, optional leading `v`/`V`).
 /// Returns `true` if `candidate` is strictly newer than `current`.
 pub fn is_newer_version(current: &str, candidate: &str) -> bool {
